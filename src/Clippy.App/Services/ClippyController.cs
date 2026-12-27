@@ -33,6 +33,8 @@ public sealed class ClippyController : IDisposable
     private readonly VariableExpander _variables;
     private readonly SemaphoreSlim _busy = new(1);
     private readonly History<HistoryEntry> _history;
+    private readonly HistoryStore? _store;
+    private readonly ITimer _saveTimer;
     private ChangeClassifier _classifier = null!;
     private IReadOnlyList<ClippyAction> _actions = [];
     private Func<Task>? _restore;
@@ -41,10 +43,13 @@ public sealed class ClippyController : IDisposable
     private static readonly TimeSpan RepeatWindow = TimeSpan.FromMilliseconds(500);
     private (string? Text, DateTimeOffset At) _lastCopied;
 
-    public ClippyController(ISystemClipboard clipboard, IDesktop desktop, IClippyUi ui, Settings settings, AppPaths paths, TimeProvider? clock = null)
+    public ClippyController(ISystemClipboard clipboard, IDesktop desktop, IClippyUi ui, Settings settings, AppPaths paths,
+        TimeProvider? clock = null, HistoryStore? store = null)
     {
         (_clipboard, _desktop, _ui, Settings, _paths) = (clipboard, desktop, ui, settings, paths);
+        _store = store;
         _clock = clock ?? TimeProvider.System;
+        _saveTimer = _clock.CreateTimer(_ => SaveHistory(), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
         _variables = new VariableExpander(_clock, ui.PickDateTimeAsync);
         _history = new History<HistoryEntry>(Math.Clamp(settings.GetInt("MaxHistoryEntries", 20), 1, 200),
             EqualityComparer<HistoryEntry>.Create((a, b) => a!.SameAs(b!), e => e.Text?.GetHashCode() ?? 0));
@@ -154,11 +159,64 @@ public sealed class ClippyController : IDisposable
             using var image = await _clipboard.GetImageAsync();
             if (image != null) entry = new HistoryEntry($"Bild {image.Width} × {image.Height}", null, [], ImageFile.Encode(image, ".png"));
         }
-        if (entry != null) _history.Add(entry);
+        if (entry == null) return;
+        lock (_history) _history.Add(entry);
+        SaveHistorySoon();
     }
 
-    public void ClearHistory() { _history.ClearRecent(); StateChanged?.Invoke(); }
-    public void TogglePin(HistoryEntry entry) { _history.TogglePin(entry); StateChanged?.Invoke(); }
+    public void ClearHistory()
+    {
+        lock (_history) _history.ClearRecent();
+        SaveHistory(); // at once: whoever clears it wants it gone
+        StateChanged?.Invoke();
+    }
+
+    public void TogglePin(HistoryEntry entry)
+    {
+        lock (_history) _history.TogglePin(entry);
+        SaveHistorySoon();
+        StateChanged?.Invoke();
+    }
+
+    public bool CanSaveHistory => _store != null;
+    public bool SavesHistory => _store != null && Settings.GetBool("SaveHistory");
+
+    /// <summary>Loads the history of the previous session if the user wants it to be saved.</summary>
+    public async Task LoadHistoryAsync()
+    {
+        if (!SavesHistory || await _store!.OpenAsync() is not { } saved) return;
+        lock (_history) _history.Restore(saved.Pinned, saved.Recent);
+        StateChanged?.Invoke();
+    }
+
+    public async Task SetSaveHistoryAsync(bool save)
+    {
+        if (_store == null) return;
+        if (save)
+        {
+            // Only switched on if the password store really works.
+            if (await _store.OpenAsync() is { } saved) lock (_history) _history.Restore(saved.Pinned, saved.Recent);
+            Set("SaveHistory", true);
+            SaveHistory();
+        }
+        else
+        {
+            Set("SaveHistory", false);
+            await _store.DeleteAsync();
+        }
+    }
+
+    private void SaveHistorySoon() => _saveTimer.Change(TimeSpan.FromSeconds(2), Timeout.InfiniteTimeSpan);
+
+    private void SaveHistory()
+    {
+        if (!SavesHistory) return;
+        HistoryStore.Content content;
+        lock (_history) content = new([.. _history.Pinned], [.. _history.Recent]);
+        try { _store!.Save(content); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Log.Write("Verlauf speichern: " + e.Message); }
+    }
+
 
     public async Task UseHistoryAsync(HistoryEntry entry)
     {
@@ -288,5 +346,10 @@ public sealed class ClippyController : IDisposable
 
     public Task ClearAsync() => _clipboard.ClearAsync();
 
-    public void Dispose() => _clearTimer?.Dispose();
+    public void Dispose()
+    {
+        _clearTimer?.Dispose();
+        _saveTimer.Dispose();
+        SaveHistory();
+    }
 }

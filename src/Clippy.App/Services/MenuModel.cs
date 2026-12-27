@@ -152,6 +152,7 @@ public sealed class MenuModel(ClippyController controller, IMenuWindows windows,
     [
         Toggle("Aktionen ausführen", "EnableActions", true),
         Toggle("Verlauf führen", "EnableHistory", true),
+        new("Verlauf verschlüsselt speichern", () => controller.SetSaveHistoryAsync(!controller.SavesHistory), Checked: controller.SavesHistory, Enabled: controller.CanSaveHistory),
         Toggle($"Zwischenablage nach {controller.Settings.GetInt("SecurityTimerValue", 15)} s leeren", "SecurityTimerEnabled"),
         MenuEntry.Separator,
         Toggle("Bei Screenshots benachrichtigen", "NotifyScreenshot", true),

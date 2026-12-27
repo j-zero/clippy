@@ -42,7 +42,7 @@ internal static class Program
         if (!desktop.ConnectAsync(args).GetAwaiter().GetResult()) return 0;
         using var clipboard = new WlClipboard();
         desktop.Activated += OnActivated;
-        return Run(args, new PlatformServices(clipboard, desktop, paths, Start));
+        return Run(args, new PlatformServices(clipboard, desktop, paths, new SecretService(), Start));
 
         [SupportedOSPlatform("linux")]
         void Start()
@@ -60,7 +60,8 @@ internal static class Program
         if (!desktop.Claim(args)) return 0;
         var clipboard = new WindowsClipboard(window);
         desktop.Activated += OnActivated;
-        return Run(args, new PlatformServices(clipboard, desktop, AppPaths.Default(), Start));
+        var paths = AppPaths.Default();
+        return Run(args, new PlatformServices(clipboard, desktop, paths, new ProtectedKey(Path.Combine(paths.ConfigDir, ".history.key")), Start));
 
         [SupportedOSPlatform("windows")]
         void Start()

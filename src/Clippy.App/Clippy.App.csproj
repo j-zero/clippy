@@ -12,6 +12,7 @@
     <PackageReference Include="Avalonia.Desktop" Version="12.2.2" />
     <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.2" />
     <PackageReference Include="Avalonia.Controls.ColorPicker" Version="12.2.2" />
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="11.0.1" />
     <!-- Must match the version Avalonia.FreeDesktop uses. -->
     <PackageReference Include="Tmds.DBus.Protocol" Version="0.94.1" />
     <ProjectReference Include="../Clippy.Core/Clippy.Core.csproj" />

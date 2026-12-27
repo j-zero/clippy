@@ -14,7 +14,7 @@ using SkiaSharp;
 namespace Clippy.App;
 
 /// <summary>The platform services Clippy runs on. A Windows version only needs to provide different ones.</summary>
-public sealed record PlatformServices(ISystemClipboard Clipboard, IDesktop Desktop, AppPaths Paths, Action Start);
+public sealed record PlatformServices(ISystemClipboard Clipboard, IDesktop Desktop, AppPaths Paths, ISecretStore Secrets, Action Start);
 
 /// <summary>Connects controller, tray icon and windows.</summary>
 public class ClippyApp(PlatformServices? services) : Application, IClippyUi, IMenuWindows
@@ -46,7 +46,8 @@ public class ClippyApp(PlatformServices? services) : Application, IClippyUi, IMe
         lifetime.ShutdownMode = ShutdownMode.OnExplicitShutdown;
         var paths = Services.Paths;
         FirstRun.CreateExamples(paths);
-        _controller = new ClippyController(Services.Clipboard, Services.Desktop, this, new Settings(paths.ConfigFile("clippy.settings")), paths);
+        _controller = new ClippyController(Services.Clipboard, Services.Desktop, this, new Settings(paths.ConfigFile("clippy.settings")), paths,
+            store: new HistoryStore(Path.Combine(paths.ConfigDir, ".history"), Services.Secrets));
         _recognizer = new Tesseract(() => _controller.Settings.GetString("OcrLanguages"));
         _menu = new MenuModel(_controller, this, paths.ConfigDir, paths.PicturesDir, _recognizer);
         ApplyTheme();
@@ -63,6 +64,7 @@ public class ClippyApp(PlatformServices? services) : Application, IClippyUi, IMe
             () => _updater.IsConfigured && _controller.Settings.GetBool("CheckForUpdates", true), AnnounceUpdateAsync);
         updates.Start();
         lifetime.Exit += (_, _) => { updates.Dispose(); watcher.Dispose(); _controller.Dispose(); };
+        Execute(_controller.LoadHistoryAsync);
         Services.Start();
         HandleArguments(lifetime.Args ?? []);
     }

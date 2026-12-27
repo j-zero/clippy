@@ -36,6 +36,19 @@ public sealed class History<T>(int capacity, IEqualityComparer<T>? comparer = nu
         }
     }
 
+    /// <summary>Adds saved entries behind those that already exist.</summary>
+    public void Restore(IEnumerable<T> pinned, IEnumerable<T> recent)
+    {
+        foreach (var item in pinned)
+        {
+            if (Find(_pinned, item) >= 0) continue;
+            if (Find(_recent, item) is >= 0 and var known) _recent.RemoveAt(known);
+            _pinned.Add(item);
+        }
+        foreach (var item in recent)
+            if (_recent.Count < capacity && Find(_pinned, item) < 0 && Find(_recent, item) < 0) _recent.Add(item);
+    }
+
     /// <summary>Forgets everything that is not pinned.</summary>
     public void ClearRecent() => _recent.Clear();
 

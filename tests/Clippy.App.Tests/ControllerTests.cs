@@ -112,6 +112,59 @@ public sealed class ControllerTests : IDisposable
         Assert.Equal(["a", "b", "b"], copied);
     }
 
+    private sealed class Secrets : ISecretStore
+    {
+        public byte[]? Key;
+        public bool Locked;
+        public Task<byte[]?> ReadAsync() => Task.FromResult(Locked ? null : Key);
+        public Task WriteAsync(byte[] secret) { Key = secret; return Task.CompletedTask; }
+        public Task DeleteAsync() { Key = null; return Task.CompletedTask; }
+    }
+
+    [Fact]
+    public async Task Saved_history_is_encrypted_and_survives_a_restart()
+    {
+        var file = Path.Combine(_dir, ".history");
+        var secrets = new Secrets();
+        ClippyController New() => new(_clip, _desktop, _ui, new Settings(Path.Combine(_dir, "s")), new AppPaths(_dir, _dir, _dir), store: new HistoryStore(file, secrets));
+        using (var c = New())
+        {
+            await c.OnChangedAsync();
+            await Copy(c, Text("Straßenname"));
+            await Copy(c, Picture);
+            c.TogglePin(c.History[1]);
+            Assert.False(File.Exists(file)); // off by default
+            await c.SetSaveHistoryAsync(true);
+            await Copy(c, Text("zuletzt")); // written when closing
+        }
+        Assert.DoesNotContain("zuletzt", System.Text.Encoding.UTF8.GetString(File.ReadAllBytes(file)));
+        using (var c = New())
+        {
+            await c.LoadHistoryAsync();
+            Assert.Equal("Straßenname", Assert.Single(c.PinnedHistory).Text);
+            Assert.Equal(["zuletzt", null], c.History.Select(h => h.Text));
+            Assert.NotNull(c.History[1].Image);
+        }
+        var saved = File.ReadAllBytes(file);
+        secrets.Locked = true;
+        using (var c = New())
+        {
+            await Assert.ThrowsAsync<IOException>(c.LoadHistoryAsync);
+            await c.OnChangedAsync();
+            await Copy(c, Text("neu"));
+        }
+        Assert.Equal(saved, File.ReadAllBytes(file)); // a locked password store must not cost the history
+        secrets.Locked = false;
+        File.WriteAllBytes(file, [.. saved[..^1], (byte)(saved[^1] ^ 1)]);
+        using (var c = New())
+        {
+            await Assert.ThrowsAsync<IOException>(c.LoadHistoryAsync);
+            await c.SetSaveHistoryAsync(false);
+        }
+        Assert.False(File.Exists(file));
+        Assert.Null(secrets.Key);
+    }
+
     [Fact]
     public async Task Secrets_are_neither_remembered_nor_processed()
     {
