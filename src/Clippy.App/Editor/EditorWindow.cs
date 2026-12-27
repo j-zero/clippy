@@ -216,6 +216,14 @@ public sealed class EditorWindow : Window
             Item("Vertikal spiegeln", () => Apply(b => ImageOps.Apply(b, Transform.FlipVertical))),
             Item("90° drehen", () => Apply(b => ImageOps.Apply(b, Transform.Rotate90))),
             Item("270° drehen", () => Apply(b => ImageOps.Apply(b, Transform.Rotate270)))));
+        Add(MenuButton("frame", "Rahmeneffekte",
+            Item("Schatten", () => Apply(b => FrameEffects.Shadow(b))),
+            Item("Ecken leicht abrunden", () => Apply(b => FrameEffects.RoundCorners(b, 8))),
+            Item("Ecken stark abrunden", () => Apply(b => FrameEffects.RoundCorners(b, 20))),
+            Item("Abrisskante unten", () => Apply(b => FrameEffects.TearEdge(b, Side.Bottom))),
+            Item("Abrisskante oben", () => Apply(b => FrameEffects.TearEdge(b, Side.Top))),
+            Item("Abrisskante links", () => Apply(b => FrameEffects.TearEdge(b, Side.Left))),
+            Item("Abrisskante rechts", () => Apply(b => FrameEffects.TearEdge(b, Side.Right)))));
         Add(MenuButton("ocr", "Texterkennung",
             Item("Text kopieren (Strg+T)", () => _ = CopyRecognizedText()),
             Item("Sensible Daten suchen und schwärzen… (Strg+R)", () => _ = SuggestRedactions())));
