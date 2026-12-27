@@ -75,13 +75,13 @@ public sealed class WindowTests : IDisposable
         var chosen = new List<string>();
         var w = new QuickMenuWindow("t", menu.QuickMenu, e => chosen.Add(e.Header));
         w.Show();
-        w.KeyTextInput("400 ×");
+        w.KeyTextInput("20 ×");
         await w.PreviewLoaded;
-        Assert.Equal("Verlauf: Bild 400 × 300", w.Selected!.Header);
-        Assert.Equal(400, w.PreviewImage.Source!.Size.Width);
+        Assert.Equal("Verlauf: Bild 20 × 10", w.Selected!.Header);
+        Assert.Equal(20, w.PreviewImage.Source!.Size.Width);
         w.KeyPressQwerty(PhysicalKey.P, RawInputModifiers.Control);
         await w.PreviewLoaded;
-        Assert.Equal("Angepinnt: Bild 400 × 300", w.Selected!.Header);
+        Assert.Equal("Angepinnt: Bild 20 × 10", w.Selected!.Header);
         Assert.Single(controller.PinnedHistory);
         w.Search.Text = "";
         Avalonia.Threading.Dispatcher.UIThread.RunJobs();

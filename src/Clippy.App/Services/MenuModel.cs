@@ -55,6 +55,14 @@ public sealed class MenuModel(ClippyController controller, IMenuWindows windows,
 
     private MenuEntry ImageText => new("Text aus Bild kopieren", () => controller.RecognizeTextAsync(recognizer), Enabled: Has(ClipboardContent.Image), Pastes: true);
 
+    private MenuEntry ReadQrCode => new("QR-Code aus Bild lesen", controller.ReadQrCodeAsync, Enabled: Has(ClipboardContent.Image), Pastes: true);
+    private MenuEntry CreateQrCode => new("QR-Code aus Text erzeugen", controller.CreateQrCodeAsync, Enabled: Has(ClipboardContent.Text), Pastes: true);
+
+    /// <summary>What fits the current text; the preview shows the result, but not for passwords.</summary>
+    private IReadOnlyList<MenuEntry> Suggestions => TextSuggestions.For(controller.Current.Text)
+        .Select(s => new MenuEntry(s.Name, () => controller.TransformAsync(_ => s.Result), Pastes: true,
+            Preview: controller.Current.IsSecret ? null : s.Result)).ToList();
+
     private IReadOnlyList<MenuEntry> TextEntries => TextFunctions
         .Select(f => new MenuEntry(f.Name, () => controller.TransformAsync(f.Run), Enabled: Has(ClipboardContent.Text), Pastes: true)).ToList();
 
@@ -93,7 +101,7 @@ public sealed class MenuModel(ClippyController controller, IMenuWindows windows,
     /// <summary>Everything that can be searched in the quick menu, most likely wanted first.</summary>
     public IReadOnlyList<MenuEntry> QuickMenu()
     {
-        var all = new List<MenuEntry> { PlainText, ImageText };
+        var all = new List<MenuEntry>([.. Suggestions, PlainText, ImageText, ReadQrCode, CreateQrCode]);
         all.AddRange(TextEntries);
         AddGroup("Makro", MacroEntries);
         AddGroup("Vorlage", TemplateEntries);
@@ -109,8 +117,11 @@ public sealed class MenuModel(ClippyController controller, IMenuWindows windows,
     public IReadOnlyList<MenuEntry> TrayMenu()
     {
         var image = Has(ClipboardContent.Image);
+        var suggestions = Suggestions;
         return
         [
+            .. suggestions,
+            .. suggestions.Count > 0 ? [MenuEntry.Separator] : Array.Empty<MenuEntry>(),
             PlainText,
             new("Wiederherstellen", controller.RestoreAsync, Enabled: controller.CanRestore),
             new("Leeren", controller.ClearAsync, Enabled: controller.Current.Content != ClipboardContent.None),
@@ -122,10 +133,12 @@ public sealed class MenuModel(ClippyController controller, IMenuWindows windows,
             new("Dateioptionen", Children: FileEntries),
             Window("Texteditor…", windows.OpenTextEditor),
             Window("String Collector…", windows.OpenCollector),
+            CreateQrCode,
             new("Magic Paste", MagicPasteFromTrayAsync, Enabled: Has(ClipboardContent.Text)),
             MenuEntry.Separator,
             new("Bild bearbeiten…", () => controller.EditImageAsync()),
             ImageText,
+            ReadQrCode,
             new("Bildfunktionen", Children:
             [
                 new("Bild speichern", controller.SaveImageAsync, Enabled: image),

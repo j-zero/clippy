@@ -217,7 +217,6 @@ public sealed class ClippyController : IDisposable
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Log.Write("Verlauf speichern: " + e.Message); }
     }
 
-
     public async Task UseHistoryAsync(HistoryEntry entry)
     {
         if (entry.Text != null) await _clipboard.SetTextAsync(entry.Text);
@@ -338,10 +337,34 @@ public sealed class ClippyController : IDisposable
         if (image == null) return;
         var text = (await recognizer.RecognizeAsync(image)).ToString();
         if (text.Length == 0) { Notify("Kein Text erkannt", "Die Zwischenablage bleibt unverändert."); return; }
+        await ReplaceImageAsync(image, text);
+        Notify("Text aus Bild kopiert", TextTools.Describe(text));
+    }
+
+    /// <summary>Replaces the image on the clipboard with the content of its QR codes. Links are only shown, never opened.</summary>
+    public async Task ReadQrCodeAsync()
+    {
+        using var image = await _clipboard.GetImageAsync();
+        if (image == null) return;
+        var text = string.Join('\n', await Task.Run(() => QrCode.Read(image)));
+        if (text.Length == 0) { Notify("Kein QR-Code gefunden", "Die Zwischenablage bleibt unverändert."); return; }
+        await ReplaceImageAsync(image, text);
+        Notify("QR-Code gelesen", text.Length > 200 ? text[..200] + "…" : text);
+    }
+
+    public async Task CreateQrCodeAsync()
+    {
+        if ((await _clipboard.ReadAsync()).Text is not { Length: > 0 } text) return;
+        var code = QrCode.Create(text);
+        _restore = () => _clipboard.SetTextAsync(text);
+        await SetAsync(code);
+    }
+
+    private async Task ReplaceImageAsync(SKBitmap image, string text)
+    {
         var original = ImageFile.Encode(image, ".png");
         _restore = async () => { if (ImageFile.Decode(original) is { } i) await SetAsync(i); };
         await _clipboard.SetTextAsync(text);
-        Notify("Text aus Bild kopiert", TextTools.Describe(text));
     }
 
     public Task ClearAsync() => _clipboard.ClearAsync();

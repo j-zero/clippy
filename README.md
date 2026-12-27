@@ -57,11 +57,9 @@ sich das unter „Einstellungen“. Unter Windows und bei Installation über ein
   - Symbol im Systembereich: GNOME zeigt es nur mit der Erweiterung „AppIndicator“
   - Screenshots des GNOME-Werkzeugs erkennen
 - **Windows**: Anbindung ist vorhanden (`Platform/Windows`), Installationspaket mit Tesseract fehlt noch
-- **Editor**: Rahmeneffekte (Schatten, runde Ecken, Abrisskante)
 - **Aufnahme**: Bereich direkt aufnehmen, mit Verzögerung für Menüs, scrollende Fenster zusammensetzen
 - **Teilen**: Drag-and-drop aus der Screenshotübersicht, Hochladen über SFTP oder ein eigenes Skript
 - **Anleitungen**: mehrere Screenshots mit Kommentaren als PDF oder HTML ausgeben
-- **Text**: Vorschläge je nach Inhalt (JSON, Links, Base64, Zeitstempel), QR-Codes lesen und erzeugen
 - **Automatisierung**: Aktionen und Makros mit Live-Vorschau bearbeiten, eigene Skripte als Makro
 - **Technik**: Pakete für AUR und Flatpak
 
@@ -80,4 +78,4 @@ Das Logo liegt als `packaging/org.clippy.App.svg` vor. Nach einer Änderung das 
 ## Lizenz
 
 [MIT](LICENSE). Ausgenommen sind die Sprachdaten von Tesseract in `third_party/tessdata`, für sie gilt die
-Apache-Lizenz 2.0.
+Apache-Lizenz 2.0, ebenso für die mitgelieferte QR-Code-Bibliothek [ZXing.Net](https://github.com/micjahn/ZXing.Net).

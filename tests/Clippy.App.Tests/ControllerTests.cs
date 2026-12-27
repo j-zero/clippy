@@ -20,8 +20,9 @@ public sealed class ControllerTests : IDisposable
         public Task SetHtmlAsync(string html) => SetTextAsync(html);
         public Task SetFilesAsync(IEnumerable<string> paths) => Set(new(ClipboardContent.Files, null, paths.ToList(), true, false));
         public Task ClearAsync() => Set(ClipboardSnapshot.Empty);
-        public Task<SKBitmap?> GetImageAsync() => Task.FromResult(Now.Content.HasFlag(ClipboardContent.Image) ? ImageOps.Redact(ImageOps.New(400, 300), new SKRectI(20, 20, 380, 280), SKColors.Orange) : null);
-        public Task SetImageAsync(SKBitmap image) => Set(Picture with { IsOwn = true });
+        public SKBitmap? Image;
+        public Task<SKBitmap?> GetImageAsync() => Task.FromResult(Now.IsOwn && Image != null ? ImageOps.Copy(Image) : Now.Content.HasFlag(ClipboardContent.Image) ? ImageOps.Redact(ImageOps.New(400, 300), new SKRectI(20, 20, 380, 280), SKColors.Orange) : null);
+        public Task SetImageAsync(SKBitmap image) { Image = ImageOps.Copy(image); return Set(Picture with { IsOwn = true }); }
         private Task Set(ClipboardSnapshot s) { Now = s; return Task.CompletedTask; }
     }
 
@@ -163,6 +164,19 @@ public sealed class ControllerTests : IDisposable
         }
         Assert.False(File.Exists(file));
         Assert.Null(secrets.Key);
+    }
+
+    [Fact]
+    public async Task Qr_codes_replace_the_clipboard_and_can_be_undone()
+    {
+        using var c = await Start();
+        await Copy(c, Text("https://example.org"));
+        await c.CreateQrCodeAsync();
+        Assert.NotNull(_clip.Image);
+        await c.ReadQrCodeAsync();
+        Assert.Equal("https://example.org", _clip.Now.Text);
+        await c.RestoreAsync();
+        Assert.Equal(["https://example.org"], QrCode.Read(_clip.Image!));
     }
 
     [Fact]
