@@ -13,6 +13,8 @@ Installation mit `OcrLanguages` ein, z. B. `"deu+fra"`.
 
     packaging/install.sh
 
+Unter Windows installiert das Setup Clippy samt Tesseract für den angemeldeten Benutzer, ohne Administratorrechte.
+
 Beim ersten Start fragt KDE nach den globalen Kurzbefehlen, beim ersten automatischen Einfügen nach der
 Erlaubnis, Tastendrücke zu senden.
 
@@ -63,7 +65,7 @@ Datei und Schlüssel gelöscht.
 
 Clippy sucht einmal am Tag auf GitHub nach einer neuen Version und meldet sie. Installiert wird erst nach
 Bestätigung und nur mit gültiger Signatur, die vorige Version bleibt als `clippy.old` erhalten. Abschalten lässt
-sich das unter „Einstellungen“. Unter Windows und bei Installation über einen Paketmanager gibt es nur den Hinweis.
+sich das unter „Einstellungen“. Bei Installation über einen Paketmanager gibt es nur den Hinweis.
 
 ## Geplant
 
@@ -72,7 +74,6 @@ sich das unter „Einstellungen“. Unter Windows und bei Installation über ein
   - Überwachung der Zwischenablage: `wl-paste --watch` setzt das Data-Control-Protokoll voraus, Unterstützung in Mutter prüfen
   - Symbol im Systembereich: GNOME zeigt es nur mit der Erweiterung „AppIndicator“
   - Screenshots des GNOME-Werkzeugs erkennen
-- **Windows**: Anbindung ist vorhanden (`Platform/Windows`), Installationspaket mit Tesseract fehlt noch
 - **Aufnahme**: Bereich direkt aufnehmen, mit Verzögerung für Menüs, scrollende Fenster zusammensetzen
 - **Technik**: Pakete für AUR und Flatpak
 
@@ -91,4 +92,5 @@ Das Logo liegt als `packaging/org.clippy.App.svg` vor. Nach einer Änderung das 
 ## Lizenz
 
 [MIT](LICENSE). Ausgenommen sind die Sprachdaten von Tesseract in `third_party/tessdata`, für sie gilt die
-Apache-Lizenz 2.0, ebenso für die mitgelieferte QR-Code-Bibliothek [ZXing.Net](https://github.com/micjahn/ZXing.Net).
+Apache-Lizenz 2.0, ebenso für die mitgelieferte QR-Code-Bibliothek [ZXing.Net](https://github.com/micjahn/ZXing.Net). Das Windows-Setup enthält außerdem
+[Tesseract](https://github.com/tesseract-ocr/tesseract) mit seinen Bibliotheken, deren Lizenzen stehen in `tesseract/sbom.spdx.json`.

@@ -15,7 +15,7 @@ namespace Clippy.App;
 public sealed class Updater : IDisposable
 {
     public const string ReleasePage = "https://github.com/j-zero/clippy/releases";
-    /// <summary>Written by install.sh. Package managers and development builds do not have it and are never replaced.</summary>
+    /// <summary>Written by install.sh and the Windows setup. Package managers and development builds do not have it and are never replaced.</summary>
     internal const string Marker = ".self-update";
     private const int MaxManifestSize = 64 * 1024;
 
@@ -40,6 +40,23 @@ public sealed class Updater : IDisposable
         wait $new
         """;
 
+    /// <summary>The same for Windows. A program cannot be replaced while it is running, so the setup runs here, too.</summary>
+    internal const string WindowsScript = """
+        param($Id, $Dir, $Setup, $Seconds)
+        try { Wait-Process -Id $Id -Timeout 60 -ErrorAction Stop } catch { }
+        $exe = Join-Path $Dir 'clippy.exe'
+        if ((Start-Process -PassThru -Wait $Setup '/S').ExitCode -ne 0) { Start-Process $exe '--update-failed'; exit 1 }
+        $new = Start-Process -PassThru $exe
+        $null = $new.Handle # otherwise the exit code is not available later
+        if ($new.WaitForExit(1000 * $Seconds) -and $new.ExitCode -ne 0 -and (Test-Path "$Dir.old")) {
+            Remove-Item -Recurse -Force "$Dir.failed" -ErrorAction SilentlyContinue
+            Move-Item $Dir "$Dir.failed"
+            Move-Item "$Dir.old" $Dir
+            Start-Process $exe '--update-failed'
+        }
+        Remove-Item -Recurse -Force (Split-Path $Setup)
+        """;
+
     private readonly HttpClient _http;
     private readonly string? _publicKey;
     private readonly string _installDir;
@@ -59,7 +76,7 @@ public sealed class Updater : IDisposable
     /// <summary>Without a key nothing could be verified, so there is no point in asking.</summary>
     public bool IsConfigured => _publicKey != null;
     /// <summary>False if another program manages the installation; then we only point to the release page.</summary>
-    public bool CanInstall => OperatingSystem.IsLinux() && File.Exists(Path.Combine(_installDir, Marker));
+    public bool CanInstall => File.Exists(Path.Combine(_installDir, Marker));
 
     /// <summary>Returns the newest release, or null if this version is up to date.</summary>
     public async Task<UpdateManifest?> CheckAsync(CancellationToken cancel = default)
@@ -85,17 +102,24 @@ public sealed class Updater : IDisposable
         return buffer.ToArray();
     }
 
-    /// <summary>Downloads, verifies and installs. The previous version stays next to it as "clippy.old".</summary>
+    private string WorkDir => _installDir + ".update"; // same volume, and not writable for everybody like /tmp
+    private string SetupFile => Path.Combine(WorkDir, "setup.exe");
+
+    /// <summary>
+    /// Downloads, verifies and installs; on Windows the last step follows in <see cref="RestartAfterExit"/>.
+    /// The previous version stays next to it as "clippy.old".
+    /// </summary>
     public async Task InstallAsync(UpdateManifest update, IProgress<double>? progress = null, CancellationToken cancel = default)
     {
         if (!CanInstall) throw new InvalidOperationException("Diese Installation wird nicht von Clippy selbst verwaltet.");
-        if (!update.Files.TryGetValue("linux-x64", out var file)) throw new InvalidDataException("Für dieses System gibt es kein Paket.");
-        var work = _installDir + ".update"; // same volume, and not world-writable like /tmp
+        if (!update.Files.TryGetValue(OperatingSystem.IsWindows() ? "win-x64" : "linux-x64", out var file)) throw new InvalidDataException("Für dieses System gibt es kein Paket.");
+        var work = WorkDir;
+        var done = false;
         if (Directory.Exists(work)) Directory.Delete(work, true);
         Directory.CreateDirectory(work);
         try
         {
-            var archive = Path.Combine(work, "package.tar.gz");
+            var archive = OperatingSystem.IsWindows() ? SetupFile : Path.Combine(work, "package.tar.gz");
             await using (var target = File.Create(archive))
             {
                 using var response = await _http.GetAsync($"{ReleasePage}/download/v{update.Version}/{file.Name}", HttpCompletionOption.ResponseHeadersRead, cancel);
@@ -106,13 +130,14 @@ public sealed class Updater : IDisposable
                 if (!Convert.ToHexString(await SHA256.HashDataAsync(target, cancel)).Equals(file.Sha256, StringComparison.OrdinalIgnoreCase))
                     throw new InvalidDataException("Das heruntergeladene Paket ist beschädigt oder wurde verändert.");
             }
+            if (OperatingSystem.IsWindows()) { done = true; return; }
             var unpacked = Path.Combine(work, "package");
             Directory.CreateDirectory(unpacked);
             await using (var zip = new GZipStream(File.OpenRead(archive), CompressionMode.Decompress))
                 await TarFile.ExtractToDirectoryAsync(zip, unpacked, false, cancel);
             await RunInstallerAsync(Path.Combine(Directory.GetDirectories(unpacked).Single(), "install.sh"));
         }
-        finally { Directory.Delete(work, true); }
+        finally { if (!done) Directory.Delete(work, true); }
     }
 
     private async Task RunInstallerAsync(string script)
@@ -130,6 +155,15 @@ public sealed class Updater : IDisposable
     /// <summary>Starts the installed version as soon as this process has ended.</summary>
     public void RestartAfterExit()
     {
+        if (OperatingSystem.IsWindows())
+        {
+            var file = Path.Combine(WorkDir, "update.ps1");
+            File.WriteAllText(file, WindowsScript);
+            Process.Start(new ProcessStartInfo("powershell",
+                ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", file, Environment.ProcessId.ToString(), _installDir, SetupFile, "15"])
+                { CreateNoWindow = true, WorkingDirectory = Path.GetTempPath() })?.Dispose();
+            return;
+        }
         string[] script = ["sh", "-c", RestartScript, "clippy-update", Environment.ProcessId.ToString(), _installDir, "15"];
         // The desktop started us as a systemd unit, which takes all child processes along when it ends.
         try

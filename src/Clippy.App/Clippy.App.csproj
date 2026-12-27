@@ -4,6 +4,7 @@
     <AssemblyName>clippy</AssemblyName>
     <RootNamespace>Clippy.App</RootNamespace>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <ApplicationIcon>../../packaging/org.clippy.App.ico</ApplicationIcon>
     <Version>1.0.0</Version>
   </PropertyGroup>
   <ItemGroup>

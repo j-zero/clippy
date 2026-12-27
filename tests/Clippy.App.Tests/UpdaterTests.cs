@@ -81,6 +81,23 @@ public sealed class UpdaterTests : IDisposable
         Assert.Contains(Prefix, File.ReadAllText(Path.Combine(Prefix, "share/applications/org.clippy.App.desktop")));
     }
 
+    [Fact]
+    public async Task On_windows_only_a_verified_setup_is_kept_for_the_restart()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        var cancel = TestContext.Current.CancellationToken;
+        byte[] setup = [1, 2, 3];
+        var update = new Clippy.Core.Updates.UpdateManifest(new Version(1, 1, 0), new Dictionary<string, Clippy.Core.Updates.UpdateFile>
+            { ["win-x64"] = new("setup.exe", Convert.ToHexString(SHA256.HashData(setup)), 3) });
+        using var updater = Create();
+        _server.Files["download/v1.1.0/setup.exe"] = [1, 2, 4];
+        await Assert.ThrowsAsync<InvalidDataException>(() => updater.InstallAsync(update, null, cancel));
+        Assert.False(Directory.Exists(Lib + ".update"));
+        _server.Files["download/v1.1.0/setup.exe"] = setup;
+        await updater.InstallAsync(update, null, cancel);
+        Assert.Equal(setup, File.ReadAllBytes(Path.Combine(Lib + ".update", "setup.exe")));
+    }
+
     [Theory]
     [InlineData("1.1.0")] [InlineData("2.0.0")]
     public async Task Same_or_newer_installations_are_left_alone(string installed)

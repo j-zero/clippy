@@ -15,6 +15,8 @@ public interface ITextRecognizer
 /// <param name="languages">For example "deu+eng", which is also the default. Languages we do not ship must be installed.</param>
 public sealed class Tesseract(Func<string?> languages) : ITextRecognizer
 {
+    /// <summary>The Windows setup brings the program along, on Linux it comes from the package manager.</summary>
+    private static readonly string Program = Path.Combine(AppContext.BaseDirectory, "tesseract", "tesseract.exe") is var own && File.Exists(own) ? own : "tesseract";
     private static readonly string Shipped = Path.Combine(AppContext.BaseDirectory, "tessdata");
 
     public async Task<RecognizedText> RecognizeAsync(SKBitmap image)
@@ -36,7 +38,7 @@ public sealed class Tesseract(Func<string?> languages) : ITextRecognizer
         Process process;
         try
         {
-            process = Process.Start(new ProcessStartInfo("tesseract", args)
+            process = Process.Start(new ProcessStartInfo(Program, args)
             {
                 RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true,
                 StandardOutputEncoding = Encoding.UTF8, CreateNoWindow = true,
