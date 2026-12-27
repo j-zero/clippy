@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><RootNamespace>Clippy.Core</RootNamespace></PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Clippy.Core.Tests" />
+    <!-- Must match the SkiaSharp version Avalonia.Skia is built against. -->
+    <PackageReference Include="SkiaSharp" Version="3.119.4" />
+    <PackageReference Include="SkiaSharp.NativeAssets.Linux" Version="3.119.4" />
+  </ItemGroup>
+</Project>

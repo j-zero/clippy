@@ -1,0 +1,22 @@
+[Desktop Entry]
+Type=Application
+Name=Clippy
+GenericName=Clipboard Manager
+GenericName[de]=Zwischenablage-Werkzeug
+Comment=Edit, transform and paste the clipboard
+Comment[de]=Zwischenablage bearbeiten, umwandeln und einfügen
+Exec=clippy %F
+Icon=org.clippy.App
+Categories=Utility;
+MimeType=image/png;image/jpeg;image/webp;image/bmp;image/gif;
+Actions=menu;edit;
+
+[Desktop Action menu]
+Name=Quick menu
+Name[de]=Schnellmenü
+Exec=clippy --menu
+
+[Desktop Action edit]
+Name=Edit image from clipboard
+Name[de]=Bild aus der Zwischenablage bearbeiten
+Exec=clippy --edit

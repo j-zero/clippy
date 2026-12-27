@@ -1,0 +1,76 @@
+<img src="packaging/org.clippy.App.svg" alt="Clippy-Logo: Klemmbrett mit Pixel-Sonnenbrille" width="128">
+
+# Clippy
+
+Werkzeug für die Zwischenablage: Text umwandeln, Screenshots bearbeiten, Vorlagen und Makros einfügen.
+Läuft im Systemabschnitt der Kontrollleiste. Entwickelt für Linux mit KDE Plasma 6 unter Wayland.
+
+## Installation
+
+Benötigt das .NET-11-SDK und `wl-clipboard`, für die Texterkennung außerdem `tesseract`.
+Sprachdaten für Deutsch und Englisch liegen bei (`third_party/tessdata`), weitere stellt man nach der
+Installation mit `OcrLanguages` ein, z. B. `"deu+fra"`.
+
+    packaging/install.sh
+
+Beim ersten Start fragt KDE nach den globalen Kurzbefehlen, beim ersten automatischen Einfügen nach der
+Erlaubnis, Tastendrücke zu senden.
+
+| Kurzbefehl | Funktion |
+|---|---|
+| Meta+Einfg | Schnellmenü: tippen zum Suchen, Enter zum Ausführen und Einfügen |
+| Strg+P im Schnellmenü | Verlaufseintrag anpinnen oder lösen |
+| Meta+Entf | Ohne Formatierung einfügen |
+| Meta+Umschalt+Einfg | Magic Paste: Text als Tastatureingabe tippen |
+
+`clippy BILD…` öffnet Bilder im Editor, `clippy --menu` das Schnellmenü, `clippy --edit` das Bild der Zwischenablage.
+
+## Konfiguration
+
+Alles liegt in `~/.config/clippy` und wird nach dem Speichern automatisch neu geladen. Beispiele stehen in `examples/`.
+
+- `Clippy.settings`: Einstellungen, die meisten auch über das Menü
+- `*.actions`: laufen automatisch, wenn Programm, Fenstertitel und Inhalt passen.
+  Das Debugfenster zeigt die Werte für `ProcessName` und `WindowTitle` an.
+- `*.macros`: Umwandlungen zum Aufrufen aus dem Menü
+- `Clippy.text.templates` und `templates/`: Text-, HTML- und Bildvorlagen mit den Platzhaltern
+  `${{DATA}}`, `${{NOW;Format}}`, `${{NOW_ADD;Zeitspanne;Format}}` und `${{DTPICKER;Format}}`
+
+Screenshots werden in `Bilder/Clippy` gespeichert. Als vertraulich markierte Inhalte aus Passwortmanagern
+kommen weder in den Verlauf noch werden sie verarbeitet.
+
+## Geplant
+
+- **GNOME**: Kern, Editor und Portale sollten weitgehend laufen, diese KDE-Teile brauchen einen Ersatz:
+  - Aktives Fenster: kommt bisher aus einem KWin-Skript, GNOME bräuchte eine Shell-Erweiterung
+  - Überwachung der Zwischenablage: `wl-paste --watch` setzt das Data-Control-Protokoll voraus, Unterstützung in Mutter prüfen
+  - Symbol im Systembereich: GNOME zeigt es nur mit der Erweiterung „AppIndicator“
+  - Screenshots des GNOME-Werkzeugs erkennen
+- **Windows**: Anbindung ist vorhanden (`Platform/Windows`), Installationspaket mit Tesseract fehlt noch
+- **Autoupdater**: auf neue Versionen prüfen und sie nach Rückfrage installieren, nur mit geprüfter Signatur.
+  Bei Installation über einen Paketmanager (AUR, Flatpak) nur hinweisen, dort aktualisiert der Paketmanager
+- **Verlauf**: auf Wunsch verschlüsselt speichern, damit auch Angepinntes einen Neustart übersteht
+- **Editor**: Rahmeneffekte (Schatten, runde Ecken, Abrisskante)
+- **Aufnahme**: Bereich direkt aufnehmen, mit Verzögerung für Menüs, scrollende Fenster zusammensetzen
+- **Teilen**: Drag-and-drop aus der Screenshotübersicht, Hochladen über SFTP oder ein eigenes Skript
+- **Anleitungen**: mehrere Screenshots mit Kommentaren als PDF oder HTML ausgeben
+- **Text**: Vorschläge je nach Inhalt (JSON, Links, Base64, Zeitstempel), QR-Codes lesen und erzeugen
+- **Automatisierung**: Aktionen und Makros mit Live-Vorschau bearbeiten, eigene Skripte als Makro
+- **Technik**: Pakete für AUR und Flatpak
+
+## Entwicklung
+
+    dotnet test tests/Clippy.Core.Tests
+    dotnet test tests/Clippy.App.Tests
+
+- `src/Clippy.Core`: Logik ohne Oberfläche und Betriebssystem
+- `src/Clippy.App`: Oberfläche (Avalonia) und Systemanbindung in `Platform/`
+
+Das Logo liegt als `packaging/org.clippy.App.svg` vor. Nach einer Änderung das PNG neu erzeugen:
+
+    rsvg-convert -w 256 -h 256 packaging/org.clippy.App.svg -o packaging/org.clippy.App.png
+
+## Lizenz
+
+[MIT](LICENSE). Ausgenommen sind die Sprachdaten von Tesseract in `third_party/tessdata`, für sie gilt die
+Apache-Lizenz 2.0.

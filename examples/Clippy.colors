@@ -1,0 +1,17 @@
+{
+	"TextMarker": "#FFFFF200", 
+	"Rectangle": "#E8ED1C24", 
+	"Paint": "#32C32D2E", 
+	"Arrow": "#FFED1C24", 
+	"Underline": "#BCFEB80A", 
+	"Cut": "#FFFF0000", 
+	"Black": "#FF000000", 
+	"ZoomRectangle": "#8BFF0000", 
+	"Text": "#FFFF0000", 
+	"TextOutline": "#FF000000", 
+	"AddImage": "#00FFFFFF", 
+	"Pipette": "#FFEE82EE", 
+	"DefaultColors": ["#000000", "#7F7F7F", "#880015", "#ED1C24", "#FF7F27", "#FFF200", "#22B14C", "#00A2E8", "#3F48CC", "#A349A4", "#FFFFFF", "#C3C3C3", "#B97A57", "#FFAEC9", "#FFC90E", "#EFE4B0", "#B5E61D", "#99D9EA", "#7092BE", "#C8BFE7"], 
+	"ColorTheme": ["#FFFFFF", "#000000", "#E7DEC9", "#4F271C", "#3891A7", "#FEB80A", "#C32D2E", "#84AA33", "#964305", "#475A8D", "#F2F2F2", "#808080", "#E0D5BA", "#CA7F6A", "#D4EBF1", "#FFF1CE", "#F5D3D3", "#E8F2D3", "#FDD7BA", "#D7DDEB", "#D9D9D9", "#595959", "#D3C39C", "#B75A41", "#A9D7E2", "#FFE39D", "#EBA7A8", "#D0E4A6", "#FAAE76", "#B0BAD7", "#BFBFBF", "#404040", "#C6B07E", "#994C36", "#7EC3D4", "#FED46C", "#E17B7C", "#B9D77A", "#F88631", "#8898C3", "#A6A6A6", "#262626", "#B89E60", "#7C3D2C", "#2A6D7D", "#C58D01", "#922222", "#638026", "#713204", "#35446A", "#808080", "#0D0D0D", "#967D42", "#5E2E21", "#1C4854", "#835E01", "#621717", "#42551A", "#4B2103", "#242D47"], 
+	"CustomColors": ["#FFFFF200", "#000000", "#E7DEC9", "#4F271C", "#3891A7", "#FEB80A", "#C32D2E", "#FF84AA33", "#964305", "#FF475A8D", "#F2F2F2", "#808080", "#E0D5BA", "#CA7F6A", "#D4EBF1", "#FFF1CE", "#F5D3D3", "#E8F2D3", "#FDD7BA", "#D7DDEB"]
+}

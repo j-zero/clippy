@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="src/Clippy.Core/Clippy.Core.csproj" />
+  <Project Path="src/Clippy.App/Clippy.App.csproj" />
+  <Project Path="tests/Clippy.Core.Tests/Clippy.Core.Tests.csproj" />
+  <Project Path="tests/Clippy.App.Tests/Clippy.App.Tests.csproj" />
+</Solution>

@@ -1,0 +1,15 @@
+{
+    "¯\\_(ツ)_/¯":  "¯\\_(ツ)_/¯",
+    "👍": "👍",
+    "Poop": "💩", 
+    "Princess": "👸", 
+    "Clown": "🤡", 
+    "tm": "™",
+    "r": "®",
+    "(╯°□°）╯︵ ┻━┻)": "(╯°□°）╯︵ ┻━┻)",
+    "(‿|‿)": "(‿|‿)",
+    "Uhrzeit (Beispiel #1)": "Ich habe \"${{DATA}}\" um ${{NOW;HH:mm:ss 'Uhr'}} kopiert."
+    "Uhrzeit (Jetzt)": "${{NOW;dddd, dd. MMMM yyyy HH:mm:ss 'Uhr'}}"
+    "Uhrzeit (vor 28h)": "${{NOW_ADD;-1:04:00:00;dddd, dd. MMMM yyyy HH:mm:ss 'Uhr'}}"
+    "Uhrzeit (Auswahl)": "${{DTPICKER;dddd, dd. MMMM yyyy HH:mm:ss 'Uhr'}}"
+}

@@ -1,0 +1,31 @@
+{
+    "Notepad Trim": {
+        "Enabled": true,
+        "Conditions":{
+            "ProcessName": "^notepad$",
+            "WindowTitle": ".*",
+            "Content": ".*\\s+$"
+        },
+        "Functions": [
+            {
+                "Trim":
+                null
+            }
+        ]
+    },
+    "Amazon link shortener": {
+        "Enabled": true,
+        "Conditions":{
+            "Content": "^https?://(?:www\\.|m\\.|smile\\.)?(amazon\\.[a-z.]+)/(?:[^\\s?#]*/)?(?:dp|gp/product|gp/aw/d)/([A-Za-z0-9]{10})(?:[/?#]\\S*)?\\s*$"
+        },
+        "Functions": [
+            {
+                "Replace":
+                {
+                    "Pattern": "^https?://(?:www\\.|m\\.|smile\\.)?(amazon\\.[a-z.]+)/(?:[^\\s?#]*/)?(?:dp|gp/product|gp/aw/d)/([A-Za-z0-9]{10})(?:[/?#]\\S*)?\\s*$",
+                    "Replacement": "https://www.$1/dp/$2"
+                }
+            }
+        ]
+    }
+}

@@ -1,0 +1,137 @@
+{
+    "Zeilen -> Eine Zeile": {
+        "Index": 11,
+        "Functions": [
+            {
+                "Trim":
+                null
+            },
+            {
+                "Replace":
+                {
+                    "Pattern": "\\s+",
+                    "Replacement": " ",
+                    "RegExOptions": {
+                        "IgnorePatternWhitespace": false
+                    }
+                }
+            },
+            {
+                "Replace":
+                {
+                    "Pattern": "\r?\n",
+                    "Replacement": ""
+                }
+            }
+        ]
+    },
+    "Zeilen -> Komma getrennt": {
+        "Index": 12,
+        "Functions": [
+            {
+                "Trim":
+                null
+            },
+            {
+                "Replace":
+                {
+                    "Pattern": "[\\s\u3000-[\r\n]]+",
+                    "Replacement": " ",
+                    "RegExOptions": {
+                        "IgnorePatternWhitespace": false
+                    }
+                }
+            },
+            {
+                "Replace":
+                {
+                    "Pattern": "\r?\n",
+                    "Replacement": ", "
+                }
+            }
+        ]
+    },
+    "Zeilen -> Komma getrennt (Double Quotes)": {
+        "Index": 13,
+        "Functions": [
+            {
+                "Trim":
+                null
+            },
+            {
+                "Replace":
+                {
+                    "Pattern": "\r?\n",
+                    "Replacement": "\", \""
+                }
+            },
+            {
+                "Replace":
+                {
+                    "Pattern": "^(.*)$",
+                    "Replacement": "\"$1\""
+                }
+            }
+        ]
+    },
+    "Zeilen -> Komma getrennt (Single Quotes)": {
+        "Index": 13,
+        "Functions": [
+            {
+                "Trim":
+                null
+            },
+            {
+                "Replace":
+                {
+                    "Pattern": "\r?\n",
+                    "Replacement": "', '"
+                }
+            },
+            {
+                "Replace":
+                {
+                    "Pattern": "^(.*)$",
+                    "Replacement": "'$1'"
+                }
+            }
+        ]
+    },
+    "Komma getrennt -> Zeilen": {
+        "Index": 11,
+        "Functions": [
+            {
+                "Trim":
+                null
+            },
+            {
+                "Replace":
+                {
+                    "Pattern": "[,;]\\s*",
+                    "Replacement": "\n"
+                }
+            }
+        ]
+    },
+    "Spacer1": {
+        "Index": 2,
+        "Spacer": true
+    }
+    ,
+    "ping": {
+        "Index": 1,
+        "Functions": [
+            {
+                "Trim":
+                null
+            },
+            {
+                "Run":            
+                {
+                    "Command": "ping",
+                    "Arguments": "-t ${{DATA}}"
+                }
+            }
+        ]
+    }
+}

@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <title>Clippy</title>
+  <defs>
+    <linearGradient id="board" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#28b8f0"/><stop offset="1" stop-color="#6b3df0"/></linearGradient>
+    <linearGradient id="clip" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd257"/><stop offset="1" stop-color="#f79a1f"/></linearGradient>
+  </defs>
+  <rect x="28" y="30" width="200" height="218" rx="38" fill="url(#board)"/>
+  <path d="M66 62H190A12 12 0 0 1 202 74V186L166 222H66A12 12 0 0 1 54 210V74A12 12 0 0 1 66 62Z" fill="#fff"/>
+  <path d="M202 186L166 222V196A10 10 0 0 1 176 186Z" fill="#c3cdf3"/>
+  <path fill-rule="evenodd" d="M104 34A24 24 0 0 1 152 34H164A14 14 0 0 1 178 48V66A12 12 0 0 1 166 78H90A12 12 0 0 1 78 66V48A14 14 0 0 1 92 34ZM128 22A11 11 0 1 0 128 44A11 11 0 1 0 128 22Z" fill="url(#clip)"/>
+  <path d="M40 98h176v11h-176zM51 109h66v11h-66zM139 109h66v11h-66zM51 120h66v11h-66zM139 120h66v11h-66zM51 131h66v11h-66zM139 131h66v11h-66zM62 142h44v11h-44zM150 142h44v11h-44z" fill="#141a2e" shape-rendering="crispEdges"/>
+  <path d="M62 109h11v11h-11zM73 120h11v11h-11zM84 109h11v11h-11zM84 131h11v11h-11zM95 120h11v11h-11zM150 109h11v11h-11zM161 120h11v11h-11zM172 109h11v11h-11zM172 131h11v11h-11zM183 120h11v11h-11z" fill="#fff" shape-rendering="crispEdges"/>
+  <path d="M98 178Q128 200 156 171" fill="none" stroke="#141a2e" stroke-width="11" stroke-linecap="round"/>
+</svg>
