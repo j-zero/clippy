@@ -11,6 +11,7 @@ namespace Clippy.Core.Automation;
 public sealed class FunctionPipeline
 {
     private static readonly TimeSpan RegexTimeout = TimeSpan.FromSeconds(2);
+    private static readonly TimeSpan ScriptTimeout = TimeSpan.FromSeconds(10);
     private readonly List<(string Name, object? Parameter)> _steps = [];
 
     /// <summary>
@@ -35,20 +36,26 @@ public sealed class FunctionPipeline
             }
         }
         foreach (var (name, _) in _steps)
-            if (!Known.Contains(name)) throw new FormatException($"Unbekannte Funktion \"{name}\".");
+            if (!Names.Contains(name, StringComparer.OrdinalIgnoreCase)) throw new FormatException($"Unbekannte Funktion \"{name}\".");
     }
 
-    private static readonly HashSet<string> Known =
+    /// <summary>All functions as they are written in the files.</summary>
+    public static readonly IReadOnlyList<string> Names =
     [
-        "nop", "removeformat", "sleep", "trim", "trimstart", "trimend", "touppercase", "tolowercase", "totitlecase",
-        "tolowercaseinvariant", "touppercaseinvariant", "removewhitespaces", "set", "replace", "frombase64to", "run",
+        "Trim", "TrimStart", "TrimEnd", "ToUpperCase", "ToLowerCase", "ToTitleCase", "ToUpperCaseInvariant", "ToLowerCaseInvariant",
+        "RemoveWhitespaces", "RemoveFormat", "Replace", "Set", "FromBase64To", "Script", "Run", "Sleep", "Nop",
     ];
 
-    public async Task<object> RunAsync(object input, VariableExpander variables, Action<string, IReadOnlyList<string>>? launch = null)
+    public IEnumerable<(string Name, object? Parameter)> Steps =>
+        _steps.Select(s => (Names.First(n => n.Equals(s.Name, StringComparison.OrdinalIgnoreCase)), s.Parameter));
+
+    /// <param name="preview">Only shows what would happen: no waiting and no other programs.</param>
+    public async Task<object> RunAsync(object input, VariableExpander variables, Action<string, IReadOnlyList<string>>? launch = null, bool preview = false)
     {
         var result = input;
         foreach (var (name, parameter) in _steps)
         {
+            if (preview && (name is "sleep" or "run" or "script")) continue;
             if (name == "sleep")
             {
                 await Task.Delay(Convert.ToInt32(parameter, CultureInfo.InvariantCulture));
@@ -69,6 +76,7 @@ public sealed class FunctionPipeline
                 "set" => await variables.ExpandAsync(parameter as string ?? "", s),
                 "replace" => Replace(s, Map(parameter, name)),
                 "frombase64to" => FromBase64(s, parameter as string),
+                "script" => await Script(s, Map(parameter, name), variables),
                 "run" => await Run(s, Map(parameter, name), variables, launch ?? Launch),
                 _ => s,
             };
@@ -105,14 +113,30 @@ public sealed class FunctionPipeline
     private static async Task<string> Run(string data, Dictionary<string, object?> p, VariableExpander variables,
         Action<string, IReadOnlyList<string>> launch)
     {
+        var (command, arguments) = await CommandLine(data, p, variables);
+        launch(command, arguments);
+        return data;
+    }
+
+    /// <summary>The program gets the text as its input and its output becomes the new text.</summary>
+    private static async Task<string> Script(string data, Dictionary<string, object?> p, VariableExpander variables)
+    {
+        var (command, arguments) = await CommandLine(data, p, variables);
+        var result = await ExternalProgram.RunAsync(command, arguments, data, ScriptTimeout);
+        if (result.ExitCode != 0) throw new IOException($"„{command}“ meldet einen Fehler: {result.Error.Trim()}");
+        // Programs end their output with a line break that is not part of the text.
+        return result.Output.EndsWith("\r\n") ? result.Output[..^2] : result.Output.EndsWith('\n') ? result.Output[..^1] : result.Output;
+    }
+
+    private static async Task<(string Command, List<string> Arguments)> CommandLine(string data, Dictionary<string, object?> p, VariableExpander variables)
+    {
         // Only the configured command line is split into arguments. Clipboard text is inserted afterwards and
         // so always stays inside its argument; it can neither add arguments nor choose the program.
-        var command = p.GetValueOrDefault("Command") as string ?? throw new FormatException("\"Run\" braucht \"Command\".");
+        var command = p.GetValueOrDefault("Command") as string ?? throw new FormatException("Es fehlt \"Command\".");
         var arguments = new List<string>();
         foreach (var part in SplitArguments(p.GetValueOrDefault("Arguments") as string ?? ""))
             arguments.Add(await variables.ExpandAsync(part, data));
-        launch(command, arguments);
-        return data;
+        return (command, arguments);
     }
 
     private static void Launch(string command, IReadOnlyList<string> arguments) =>

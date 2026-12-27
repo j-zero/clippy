@@ -15,6 +15,8 @@ public sealed class WindowTests : IDisposable
         public void OpenCollector() { }
         public void OpenTemplates() { }
         public void OpenThumbnails() { }
+        public void OpenGuide() { }
+        public void OpenRules() { }
         public void OpenDebug() { }
         public bool CanCheckForUpdates => true;
         public void OpenUpdates() { }

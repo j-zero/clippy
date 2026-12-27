@@ -36,6 +36,22 @@ Alles liegt in `~/.config/clippy` und wird nach dem Speichern automatisch neu ge
 - `Clippy.text.templates` und `templates/`: Text-, HTML- und Bildvorlagen mit den Platzhaltern
   `${{DATA}}`, `${{NOW;Format}}`, `${{NOW_ADD;Zeitspanne;Format}}` und `${{DTPICKER;Format}}`
 
+Aktionen und Makros lassen sich auch unter „Einstellungen“ mit Vorschau bearbeiten. Dabei wird die Datei neu geschrieben,
+eigene Kommentare darin stehen danach nur noch in der `.bak`-Datei. Die Funktion `Script` gibt den Text an ein eigenes
+Programm und übernimmt dessen Ausgabe: `{"Script": {"Command": "sort", "Arguments": "-u"}}`.
+
+### Hochladen
+
+In `Clippy.settings` entweder ein SFTP-Ziel oder ein eigenes Skript eintragen:
+
+    "UploadTarget": "benutzer@server:/var/www/bilder",
+    "UploadUrl": "https://example.org/bilder"
+
+    "UploadScript": "/home/ich/bin/hochladen"
+
+SFTP nutzt das Programm `sftp` des Systems mit den Schlüsseln und Servern aus `~/.ssh`, Passwörter fragt Clippy nicht ab.
+Das Skript bekommt den Dateinamen als Argument, die letzte Zeile seiner Ausgabe ist der Link für die Zwischenablage.
+
 Screenshots werden in `Bilder/Clippy` gespeichert. Als vertraulich markierte Inhalte aus Passwortmanagern
 kommen weder in den Verlauf noch werden sie verarbeitet.
 
@@ -58,9 +74,6 @@ sich das unter „Einstellungen“. Unter Windows und bei Installation über ein
   - Screenshots des GNOME-Werkzeugs erkennen
 - **Windows**: Anbindung ist vorhanden (`Platform/Windows`), Installationspaket mit Tesseract fehlt noch
 - **Aufnahme**: Bereich direkt aufnehmen, mit Verzögerung für Menüs, scrollende Fenster zusammensetzen
-- **Teilen**: Drag-and-drop aus der Screenshotübersicht, Hochladen über SFTP oder ein eigenes Skript
-- **Anleitungen**: mehrere Screenshots mit Kommentaren als PDF oder HTML ausgeben
-- **Automatisierung**: Aktionen und Makros mit Live-Vorschau bearbeiten, eigene Skripte als Makro
 - **Technik**: Pakete für AUR und Flatpak
 
 ## Entwicklung

@@ -23,6 +23,8 @@ public interface IMenuWindows
     void OpenCollector();
     void OpenTemplates();
     void OpenThumbnails();
+    void OpenGuide();
+    void OpenRules();
     void OpenDebug();
     bool CanCheckForUpdates { get; }
     void OpenUpdates();
@@ -144,6 +146,8 @@ public sealed class MenuModel(ClippyController controller, IMenuWindows windows,
                 new("Bild speichern", controller.SaveImageAsync, Enabled: image),
                 new("Bild speichern und Datei kopieren", controller.SaveImageAndCopyFileAsync, Enabled: image),
                 new("Für Web verkleinern", () => controller.ShrinkImageAsync(), Enabled: image),
+                new(controller.Uploader.Destination is { } target ? $"Hochladen ({target})" : "Hochladen (nicht eingerichtet)",
+                    controller.UploadImageAsync, Enabled: image && controller.Uploader.Destination != null),
                 new("Per E-Mail versenden…", async () => { if (await controller.SaveImageAsync() is { } f) Shell.SendByMail(f); }, Enabled: image && Shell.CanSendMail),
                 new("In externem Programm öffnen…", async () =>
                 {
@@ -152,6 +156,7 @@ public sealed class MenuModel(ClippyController controller, IMenuWindows windows,
                 Window("Bilddatei öffnen…", windows.OpenImageFile),
             ]),
             Window("Screenshotübersicht…", windows.OpenThumbnails),
+            Window("Anleitung erstellen…", windows.OpenGuide),
             Window("Screenshotordner öffnen", () => Shell.Open(picturesDir)),
             MenuEntry.Separator,
             new("Einstellungen", Children: SettingsEntries()),
@@ -182,6 +187,7 @@ public sealed class MenuModel(ClippyController controller, IMenuWindows windows,
         Theme("Helles Design", "ForceLightMode", "ForceDarkMode"),
         new("Bei der Anmeldung starten", () => { Autostart.Set(!Autostart.IsEnabled); controller.NotifyStateChanged(); return Task.CompletedTask; }, Checked: Autostart.IsEnabled),
         MenuEntry.Separator,
+        Window("Aktionen und Makros bearbeiten…", windows.OpenRules),
         Window("Konfigurationsordner öffnen", () => Shell.Open(configDir)),
         Window("Konfiguration neu laden", controller.ReloadAll),
     ];

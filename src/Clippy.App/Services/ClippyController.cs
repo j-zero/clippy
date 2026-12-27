@@ -48,6 +48,7 @@ public sealed class ClippyController : IDisposable
     {
         (_clipboard, _desktop, _ui, Settings, _paths) = (clipboard, desktop, ui, settings, paths);
         _store = store;
+        Uploader = new Uploader(settings);
         _clock = clock ?? TimeProvider.System;
         _saveTimer = _clock.CreateTimer(_ => SaveHistory(), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
         _variables = new VariableExpander(_clock, ui.PickDateTimeAsync);
@@ -58,6 +59,7 @@ public sealed class ClippyController : IDisposable
     }
 
     public Settings Settings { get; }
+    public Uploader Uploader { get; }
     public IReadOnlyList<Macro> Macros { get; private set; } = [];
     public IReadOnlyList<Template> Templates { get; private set; } = [];
     public IReadOnlyList<HistoryEntry> History => _history.Recent;
@@ -290,6 +292,28 @@ public sealed class ClippyController : IDisposable
         ImageFile.Save(image, path);
         Notify("Bild gespeichert", path, () => Shell.Open(_paths.PicturesDir));
         return path;
+    }
+
+    /// <summary>Uploads a file and puts the link to it on the clipboard.</summary>
+    public async Task UploadAsync(string file)
+    {
+        var link = await Uploader.UploadAsync(file);
+        if (link.Length > 0) await _clipboard.SetTextAsync(link);
+        Notify("Hochgeladen", link.Length > 0 ? link + "\nDer Link ist in der Zwischenablage." : Path.GetFileName(file));
+    }
+
+    public async Task UploadImageAsync()
+    {
+        using var image = await _clipboard.GetImageAsync();
+        if (image == null) return;
+        var folder = Directory.CreateTempSubdirectory("clippy-share-").FullName;
+        try
+        {
+            var file = AppPaths.NewFileName(folder, ".png", _clock.GetLocalNow().DateTime);
+            ImageFile.Save(image, file);
+            await UploadAsync(file);
+        }
+        finally { Directory.Delete(folder, true); }
     }
 
     public async Task SaveImageAndCopyFileAsync()

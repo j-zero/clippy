@@ -205,7 +205,11 @@ public class ClippyApp(PlatformServices? services) : Application, IClippyUi, IMe
 
     void IMenuWindows.OpenTextEditor() => ShowSingle(() => new TextEditorWindow(Services.Clipboard));
     void IMenuWindows.OpenCollector() => ShowSingle(() => new CollectorWindow(_controller, Services.Clipboard));
-    void IMenuWindows.OpenThumbnails() => ShowSingle(() => new ThumbnailsWindow(Services.Paths.PicturesDir, Services.Clipboard, OpenImage));
+    void IMenuWindows.OpenThumbnails() => ShowSingle(() => new ThumbnailsWindow(Services.Paths.PicturesDir, Services.Clipboard, OpenImage,
+        path => { ((IMenuWindows)this).OpenGuide(); ((GuideWindow)_single[typeof(GuideWindow)]).AddFile(path); },
+        _controller.Uploader.Destination, path => Execute(() => _controller.UploadAsync(path))));
+    void IMenuWindows.OpenGuide() => ShowSingle(() => new GuideWindow(Services.Clipboard, Services.Paths));
+    void IMenuWindows.OpenRules() => ShowSingle(() => new RulesWindow(Services.Paths, _controller.Current.IsSecret ? null : _controller.Current.Text));
     void IMenuWindows.OpenDebug() => ShowSingle(() => new DebugWindow(Services.Desktop));
     bool IMenuWindows.CanCheckForUpdates => _updater.IsConfigured;
     void IMenuWindows.OpenUpdates() => ShowSingle(() => new UpdateWindow(_updater, () =>

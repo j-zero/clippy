@@ -1,5 +1,4 @@
-using System.ComponentModel;
-using System.Diagnostics;
+using Clippy.Core;
 
 namespace Clippy.App.Platform.Linux;
 
@@ -28,15 +27,9 @@ public sealed class SecretService : ISecretStore
     {
         try
         {
-            using var p = Process.Start(new ProcessStartInfo("secret-tool", args)
-                { RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true })!;
-            if (input != null) await p.StandardInput.WriteAsync(input);
-            p.StandardInput.Close();
-            var output = p.StandardOutput.ReadToEndAsync();
-            var error = await p.StandardError.ReadToEndAsync();
-            await p.WaitForExitAsync();
-            return (p.ExitCode, (await output).Trim(), error.Trim());
+            var result = await ExternalProgram.RunAsync("secret-tool", args, input);
+            return (result.ExitCode, result.Output.Trim(), result.Error.Trim());
         }
-        catch (Win32Exception e) { throw new IOException("Zum Speichern des Verlaufs wird „secret-tool“ aus dem Paket libsecret benötigt.", e); }
+        catch (IOException e) { throw new IOException("Zum Speichern des Verlaufs wird „secret-tool“ aus dem Paket libsecret benötigt.", e); }
     }
 }
