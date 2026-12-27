@@ -16,6 +16,8 @@
     <PackageReference Include="Tmds.DBus.Protocol" Version="0.94.1" />
     <ProjectReference Include="../Clippy.Core/Clippy.Core.csproj" />
     <EmbeddedResource Include="../../packaging/org.clippy.App.png" LogicalName="logo.png" />
+    <!-- Verifies the signature of updates. Without it the program does not look for updates. -->
+    <EmbeddedResource Include="../../packaging/update-key.pem" LogicalName="update-key.pem" Condition="Exists('../../packaging/update-key.pem')" />
     <EmbeddedResource Include="../../examples/Clippy.actions;../../examples/Clippy.macros;../../examples/Clippy.text.templates" LogicalName="%(Filename)%(Extension)" />
     <Content Include="../../third_party/tessdata/*" Link="tessdata/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <InternalsVisibleTo Include="Clippy.App.Tests" />

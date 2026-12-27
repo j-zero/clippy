@@ -13,6 +13,8 @@ public static class Shell
         OpenDefault(folder);
     }
 
+    public static void OpenLink(string url) => OpenDefault(url);
+
     public static void SendByMail(string attachment) => Run("xdg-email", "--attach", attachment);
 
     /// <summary>Opens the file with the given program, or with the system default if none is configured.</summary>

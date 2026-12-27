@@ -24,6 +24,8 @@ public interface IMenuWindows
     void OpenTemplates();
     void OpenThumbnails();
     void OpenDebug();
+    bool CanCheckForUpdates { get; }
+    void OpenUpdates();
     void OpenImageFile();
     void ApplyTheme();
     void Exit();
@@ -141,6 +143,7 @@ public sealed class MenuModel(ClippyController controller, IMenuWindows windows,
             MenuEntry.Separator,
             new("Einstellungen", Children: SettingsEntries()),
             Window("Debugfenster…", windows.OpenDebug),
+            Window("Nach Updates suchen…", windows.OpenUpdates) with { Enabled = windows.CanCheckForUpdates },
             Window("Clippy beenden", windows.Exit),
         ];
     }
@@ -158,6 +161,8 @@ public sealed class MenuModel(ClippyController controller, IMenuWindows windows,
         MenuEntry.Separator,
         Toggle("Aus dem Schnellmenü direkt einfügen", "InstantInsert", true),
         Toggle("Mit Umschalt+Einfg statt Strg+V einfügen", "AlternativeInsertKeys", true),
+        MenuEntry.Separator,
+        Toggle("Täglich nach Updates suchen", "CheckForUpdates", true),
         MenuEntry.Separator,
         Theme("Dunkles Design", "ForceDarkMode", "ForceLightMode"),
         Theme("Helles Design", "ForceLightMode", "ForceDarkMode"),

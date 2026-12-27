@@ -1,16 +1,30 @@
 #!/bin/sh
-# Builds Clippy and installs it for the current user below ~/.local.
+# Installs Clippy for the current user below ~/.local, from a release package or by building the source code.
+# The previous version is kept as lib/clippy.old.
 set -eu
-root=$(cd "$(dirname "$0")/.." && pwd)
+here=$(cd "$(dirname "$0")" && pwd)
 prefix=${PREFIX:-$HOME/.local}
+lib=$prefix/lib/clippy
 
 command -v wl-paste >/dev/null || echo "Hinweis: Bitte das Paket wl-clipboard installieren." >&2
-dotnet publish "$root/src/Clippy.App" -c Release -o "$prefix/lib/clippy"
-mkdir -p "$prefix/bin"
-ln -sf "$prefix/lib/clippy/clippy" "$prefix/bin/clippy"
-install -Dm644 "$root/packaging/org.clippy.App.png" "$prefix/share/icons/hicolor/256x256/apps/org.clippy.App.png"
-install -Dm644 "$root/packaging/org.clippy.App.svg" "$prefix/share/icons/hicolor/scalable/apps/org.clippy.App.svg"
+mkdir -p "$prefix/lib" "$prefix/bin" "$prefix/share/applications"
+rm -rf "$lib.new"
+if [ -d "$here/app" ]; then cp -R "$here/app" "$lib.new"
+else dotnet publish "$here/../src/Clippy.App" -c Release -o "$lib.new"
+fi
+# Never replace a working version by one that does not even start.
+if ! "$lib.new/clippy" --version; then
+    rm -rf "$lib.new"
+    echo "Die neue Version startet auf diesem System nicht." >&2
+    exit 1
+fi
+touch "$lib.new/.self-update"
+if [ -d "$lib" ]; then rm -rf "$lib.old"; mv "$lib" "$lib.old"; fi
+mv "$lib.new" "$lib"
+
+ln -sf "$lib/clippy" "$prefix/bin/clippy"
+install -Dm644 "$here/org.clippy.App.png" "$prefix/share/icons/hicolor/256x256/apps/org.clippy.App.png"
+install -Dm644 "$here/org.clippy.App.svg" "$prefix/share/icons/hicolor/scalable/apps/org.clippy.App.svg"
 # Absolute path, because ~/.local/bin is not in the PATH of every desktop session.
-mkdir -p "$prefix/share/applications"
-sed "s|^Exec=clippy|Exec=\"$prefix/bin/clippy\"|" "$root/packaging/org.clippy.App.desktop" > "$prefix/share/applications/org.clippy.App.desktop"
-echo "Installiert nach $prefix. Start: $prefix/bin/clippy"
+sed "s|^Exec=clippy|Exec=\"$prefix/bin/clippy\"|" "$here/org.clippy.App.desktop" > "$prefix/share/applications/org.clippy.App.desktop"
+echo "Installiert nach $prefix. Start: $prefix/bin/clippy (eine laufende Version bitte neu starten)"

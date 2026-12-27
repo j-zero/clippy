@@ -39,6 +39,12 @@ Alles liegt in `~/.config/clippy` und wird nach dem Speichern automatisch neu ge
 Screenshots werden in `Bilder/Clippy` gespeichert. Als vertraulich markierte Inhalte aus Passwortmanagern
 kommen weder in den Verlauf noch werden sie verarbeitet.
 
+## Updates
+
+Clippy sucht einmal am Tag auf GitHub nach einer neuen Version und meldet sie. Installiert wird erst nach
+Bestätigung und nur mit gültiger Signatur, die vorige Version bleibt als `clippy.old` erhalten. Abschalten lässt
+sich das unter „Einstellungen“. Unter Windows und bei Installation über einen Paketmanager gibt es nur den Hinweis.
+
 ## Geplant
 
 - **GNOME**: Kern, Editor und Portale sollten weitgehend laufen, diese KDE-Teile brauchen einen Ersatz:
@@ -47,8 +53,6 @@ kommen weder in den Verlauf noch werden sie verarbeitet.
   - Symbol im Systembereich: GNOME zeigt es nur mit der Erweiterung „AppIndicator“
   - Screenshots des GNOME-Werkzeugs erkennen
 - **Windows**: Anbindung ist vorhanden (`Platform/Windows`), Installationspaket mit Tesseract fehlt noch
-- **Autoupdater**: auf neue Versionen prüfen und sie nach Rückfrage installieren, nur mit geprüfter Signatur.
-  Bei Installation über einen Paketmanager (AUR, Flatpak) nur hinweisen, dort aktualisiert der Paketmanager
 - **Verlauf**: auf Wunsch verschlüsselt speichern, damit auch Angepinntes einen Neustart übersteht
 - **Editor**: Rahmeneffekte (Schatten, runde Ecken, Abrisskante)
 - **Aufnahme**: Bereich direkt aufnehmen, mit Verzögerung für Menüs, scrollende Fenster zusammensetzen

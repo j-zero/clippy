@@ -23,6 +23,7 @@ public class ClippyApp(PlatformServices? services) : Application, IClippyUi, IMe
     private ClippyController _controller = null!;
     private MenuModel _menu = null!;
     private Tesseract _recognizer = null!;
+    private readonly Updater _updater = new();
     private TrayIcon? _tray;
     private bool _trayUpdatePending;
     private IClassicDesktopStyleApplicationLifetime _lifetime = null!;
@@ -58,7 +59,10 @@ public class ClippyApp(PlatformServices? services) : Application, IClippyUi, IMe
         _controller.StateChanged += QueueTrayUpdate;
         Services.Desktop.HotkeyPressed += key => Dispatcher.UIThread.Post(() => OnHotkey(key));
         var watcher = new ConfigWatcher(paths, () => { _controller.ReloadAll(); Dispatcher.UIThread.Post(ApplyTheme); });
-        lifetime.Exit += (_, _) => { watcher.Dispose(); _controller.Dispose(); };
+        var updates = new UpdateSchedule(Path.Combine(paths.ConfigDir, ".last-update-check"),
+            () => _updater.IsConfigured && _controller.Settings.GetBool("CheckForUpdates", true), AnnounceUpdateAsync);
+        updates.Start();
+        lifetime.Exit += (_, _) => { updates.Dispose(); watcher.Dispose(); _controller.Dispose(); };
         Services.Start();
         HandleArguments(lifetime.Args ?? []);
     }
@@ -70,9 +74,19 @@ public class ClippyApp(PlatformServices? services) : Application, IClippyUi, IMe
             switch (arg)
             {
                 case "--menu": ShowQuickMenu(); break;
+                case "--update-failed":
+                    Log.Observe(Services.Desktop.NotifyAsync("Update fehlgeschlagen", "Die neue Version ist nicht gestartet. Clippy läuft mit der bisherigen weiter."), "Updates");
+                    break;
                 case "--edit": Execute(() => _controller.EditImageAsync()); break;
                 default: OpenImage(arg); break;
             }
+    }
+
+    private async Task AnnounceUpdateAsync()
+    {
+        if (await _updater.CheckAsync() is not { } update) return;
+        await Services.Desktop.NotifyAsync($"Clippy {update.Version} ist verfügbar", "Hier klicken, um das Update anzusehen.",
+            () => Dispatcher.UIThread.Post(((IMenuWindows)this).OpenUpdates));
     }
 
     // --- Tray ---
@@ -191,6 +205,12 @@ public class ClippyApp(PlatformServices? services) : Application, IClippyUi, IMe
     void IMenuWindows.OpenCollector() => ShowSingle(() => new CollectorWindow(_controller, Services.Clipboard));
     void IMenuWindows.OpenThumbnails() => ShowSingle(() => new ThumbnailsWindow(Services.Paths.PicturesDir, Services.Clipboard, OpenImage));
     void IMenuWindows.OpenDebug() => ShowSingle(() => new DebugWindow(Services.Desktop));
+    bool IMenuWindows.CanCheckForUpdates => _updater.IsConfigured;
+    void IMenuWindows.OpenUpdates() => ShowSingle(() => new UpdateWindow(_updater, () =>
+    {
+        _updater.RestartAfterExit();
+        _lifetime.Shutdown();
+    }));
     void IMenuWindows.OpenTemplates() => ShowCommands("Vorlagen - Clippy", () => _menu.TemplateEntries);
     void IMenuWindows.Exit() => _lifetime.Shutdown();
 

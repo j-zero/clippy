@@ -16,6 +16,8 @@ public sealed class WindowTests : IDisposable
         public void OpenTemplates() { }
         public void OpenThumbnails() { }
         public void OpenDebug() { }
+        public bool CanCheckForUpdates => true;
+        public void OpenUpdates() { }
         public void OpenImageFile() { }
         public void ApplyTheme() { }
         public void Exit() { }
@@ -35,7 +37,7 @@ public sealed class WindowTests : IDisposable
         return new(_clip, _desktop, new ControllerTests.Ui(), new Settings(paths.ConfigFile("clippy.settings")), paths);
     }
 
-    private static void Shot(Avalonia.Controls.Window w, string name)
+    internal static void Shot(Avalonia.Controls.Window w, string name)
     {
         using var frame = w.CaptureRenderedFrame()!;
         if (Environment.GetEnvironmentVariable("CLIPPY_SHOTS") is { Length: > 0 } shots)

@@ -9,3 +9,6 @@ TestResults/
 .idea/
 *.user
 *.swp
+
+# Release packages
+dist/

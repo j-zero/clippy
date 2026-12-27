@@ -19,6 +19,13 @@ internal static class Program
     [STAThread]
     public static int Main(string[] args)
     {
+        if (args is ["--version"])
+        {
+            // Also run by install.sh to find out whether this build works here, so load the native libraries, too.
+            Icons.AppIcon(16);
+            Console.WriteLine($"Clippy {Updater.OwnVersion}");
+            return 0;
+        }
         // Relative paths must not depend on the working directory of an instance that is already running.
         args = args.Select(a => a.StartsWith("--") ? a : Path.GetFullPath(a)).ToArray();
         if (OperatingSystem.IsLinux()) return RunOnLinux(args);
