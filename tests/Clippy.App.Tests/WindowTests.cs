@@ -18,6 +18,7 @@ public sealed class WindowTests : IDisposable
         public void OpenGuide() { }
         public void OpenRules() { }
         public void OpenSettings() { }
+        public void OpenAbout() { }
         public void OpenDebug() { }
         public bool CanCheckForUpdates => true;
         public void OpenUpdates() { }
@@ -125,6 +126,18 @@ public sealed class WindowTests : IDisposable
         Assert.True(toggle.Checked);
         await toggle.Run!();
         Assert.False(controller.Settings.GetBool("EnableActions"));
+    }
+
+    [AvaloniaFact]
+    public async Task About_shows_the_version_and_copies_it()
+    {
+        var w = new AboutWindow(_clip);
+        w.Show();
+        Shot(w, "about");
+        Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(w).OfType<Avalonia.Controls.Button>().Single(b => b.Content is "Angaben kopieren")
+            .RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Avalonia.Controls.Button.ClickEvent));
+        Assert.StartsWith($"Version {Updater.OwnVersion} (Stand ", (await _clip.ReadAsync()).Text);
+        w.Close();
     }
 
     [Fact]

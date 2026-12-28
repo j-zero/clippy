@@ -26,6 +26,7 @@ public interface IMenuWindows
     void OpenThumbnails();
     void OpenGuide();
     void OpenSettings();
+    void OpenAbout();
     void OpenRules();
     void OpenDebug();
     bool CanCheckForUpdates { get; }
@@ -154,6 +155,7 @@ public sealed class MenuModel(ClippyController controller, IMenuWindows windows,
             new("Einstellungen", Children: SettingsEntries()),
             Window("Debugfenster…", windows.OpenDebug),
             Window("Nach Updates suchen…", windows.OpenUpdates) with { Enabled = windows.CanCheckForUpdates },
+            Window("Über Clippy…", windows.OpenAbout),
             Window("Clippy beenden", windows.Exit),
         ];
     }

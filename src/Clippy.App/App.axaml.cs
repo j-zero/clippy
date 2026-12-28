@@ -217,6 +217,7 @@ public class ClippyApp(PlatformServices? services) : Application, IClippyUi, IMe
         _controller.Uploader.Destination, path => Execute(() => _controller.UploadAsync(path))));
     void IMenuWindows.OpenGuide() => ShowSingle(() => new GuideWindow(Services.Clipboard, Services.Paths));
     void IMenuWindows.OpenSettings() => ShowSingle(() => new SettingsWindow(_controller, Services.Desktop, _updater.IsConfigured, ApplyTheme, () => Shell.Open(Services.Paths.ConfigDir)));
+    void IMenuWindows.OpenAbout() => ShowSingle(() => new AboutWindow(Services.Clipboard));
     void IMenuWindows.OpenRules() => ShowSingle(() => new RulesWindow(Services.Paths, _controller.Current.IsSecret ? null : _controller.Current.Text));
     void IMenuWindows.OpenDebug() => ShowSingle(() => new DebugWindow(Services.Desktop));
     bool IMenuWindows.CanCheckForUpdates => _updater.IsConfigured;
