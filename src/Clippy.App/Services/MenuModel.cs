@@ -19,7 +19,8 @@ public sealed record PinState(object Item, bool IsPinned, Action Toggle);
 /// <summary>Windows that can be opened from the menu.</summary>
 public interface IMenuWindows
 {
-    void OpenTextEditor();
+    /// <param name="text">Null for the text on the clipboard.</param>
+    void OpenTextEditor(string? text = null);
     void OpenCollector();
     void OpenTemplates();
     void OpenThumbnails();
@@ -35,22 +36,6 @@ public interface IMenuWindows
 
 public sealed class MenuModel(ClippyController controller, IMenuWindows windows, string configDir, string picturesDir, ITextRecognizer recognizer)
 {
-    private static readonly (string Name, Func<string, string> Run)[] TextFunctions =
-    [
-        ("Trimmen", s => s.Trim()),
-        ("GROSSBUCHSTABEN", s => s.ToUpper()),
-        ("kleinbuchstaben", s => s.ToLower()),
-        ("Trimmen + GROSS", s => s.Trim().ToUpper()),
-        ("Trimmen + klein", s => s.Trim().ToLower()),
-        ("gROSS/kLEIN tauschen", TextTools.SwapCase),
-        ("Jedes Wort Groß", TextTools.TitleCase),
-        ("Wörter umdrehen", TextTools.SwapWords),
-        ("Unicode Fraktur", TextTools.Fraktur),
-        ("Unicode Monospace", TextTools.Monospace),
-        ("Unicode durchgestrichen", TextTools.Strikethrough),
-        ("SpONge bOb", s => TextTools.SpongeBob(s)),
-    ];
-
     private bool Has(ClipboardContent c) => controller.Current.Content.HasFlag(c);
 
     private MenuEntry PlainText => new("Formatierung entfernen", () => controller.TransformAsync(s => s), Enabled: Has(ClipboardContent.Text), Pastes: true);
@@ -65,7 +50,7 @@ public sealed class MenuModel(ClippyController controller, IMenuWindows windows,
         .Select(s => new MenuEntry(s.Name, () => controller.TransformAsync(_ => s.Result), Pastes: true,
             Preview: controller.Current.IsSecret ? null : s.Result)).ToList();
 
-    private IReadOnlyList<MenuEntry> TextEntries => TextFunctions
+    private IReadOnlyList<MenuEntry> TextEntries(TextGroup? group = null) => TextFunctions.All.Where(f => group == null || f.Group == group)
         .Select(f => new MenuEntry(f.Name, () => controller.TransformAsync(f.Run), Enabled: Has(ClipboardContent.Text), Pastes: true)).ToList();
 
     private IReadOnlyList<MenuEntry> MacroEntries => controller.Macros.Where(m => !m.Hidden)
@@ -104,7 +89,7 @@ public sealed class MenuModel(ClippyController controller, IMenuWindows windows,
     public IReadOnlyList<MenuEntry> QuickMenu()
     {
         var all = new List<MenuEntry>([.. Suggestions, PlainText, ImageText, ReadQrCode, CreateQrCode]);
-        all.AddRange(TextEntries);
+        all.AddRange(TextEntries());
         AddGroup("Makro", MacroEntries);
         AddGroup("Vorlage", TemplateEntries);
         AddGroup("Angepinnt", PinnedEntries);
@@ -128,12 +113,18 @@ public sealed class MenuModel(ClippyController controller, IMenuWindows windows,
             new("Wiederherstellen", controller.RestoreAsync, Enabled: controller.CanRestore),
             new("Leeren", controller.ClearAsync, Enabled: controller.Current.Content != ClipboardContent.None),
             MenuEntry.Separator,
-            new("Textfunktionen", Children: TextEntries),
+            new("Textfunktionen", Children:
+            [
+                .. TextEntries(TextGroup.Case), MenuEntry.Separator,
+                new("Unicode-Schriften", Children: TextEntries(TextGroup.Unicode)),
+                new("Zeilen", Children: TextEntries(TextGroup.Lines)),
+                new("Kodieren", Children: TextEntries(TextGroup.Encoding)),
+            ]),
             Submenu("Makros", MacroEntries),
             Submenu("Vorlagen", [.. TemplateEntries, MenuEntry.Separator, Window("Vorlagenfenster…", windows.OpenTemplates)]),
             Submenu("Verlauf", HistoryMenu()),
             new("Dateioptionen", Children: FileEntries),
-            Window("Texteditor…", windows.OpenTextEditor),
+            Window("Texteditor…", () => windows.OpenTextEditor()),
             Window("String Collector…", windows.OpenCollector),
             CreateQrCode,
             new("Magic Paste", MagicPasteFromTrayAsync, Enabled: Has(ClipboardContent.Text)),

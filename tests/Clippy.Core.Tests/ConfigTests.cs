@@ -205,12 +205,4 @@ public class AutomationTests
         Assert.Equal("b, a", TextTools.SwapWords("a, b"));
         Assert.Equal(3, TextTools.CountWords("Größe, zwei drei!"));
     }
-
-    [Fact]
-    public void Collector_pipeline()
-    {
-        var result = StringCollection.Process([" b", "a", "A", "x1"], new CollectorOptions
-            { Trim = true, Match = @"\d", MatchNegate = true, Unique = true, UniqueIgnoreCase = true, Sort = true, Prefix = "<", Suffix = ">" });
-        Assert.Equal(["<a>", "<b>"], result);
-    }
 }

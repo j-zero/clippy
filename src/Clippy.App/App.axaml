@@ -3,6 +3,7 @@
   <Application.Styles>
     <FluentTheme />
     <StyleInclude Source="avares://Avalonia.Controls.ColorPicker/Themes/Fluent/Fluent.xaml" />
+    <StyleInclude Source="avares://AvaloniaEdit/Themes/Fluent/AvaloniaEdit.xaml" />
     <Style Selector="Button.tool, ToggleButton.tool, DropDownButton.tool">
       <Setter Property="Padding" Value="4" />
       <Setter Property="Background" Value="Transparent" />

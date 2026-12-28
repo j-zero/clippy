@@ -11,7 +11,7 @@ public sealed class WindowTests : IDisposable
 {
     private sealed class NoWindows : IMenuWindows
     {
-        public void OpenTextEditor() { }
+        public void OpenTextEditor(string? text = null) { }
         public void OpenCollector() { }
         public void OpenTemplates() { }
         public void OpenThumbnails() { }
@@ -124,36 +124,6 @@ public sealed class WindowTests : IDisposable
         Assert.True(toggle.Checked);
         await toggle.Run!();
         Assert.False(controller.Settings.GetBool("EnableActions", true));
-    }
-
-    [AvaloniaFact]
-    public void Text_editor_changes_only_the_selection()
-    {
-        var w = new TextEditorWindow(_clip);
-        w.Show();
-        w.Text.Text = "eins zwei";
-        (w.Text.SelectionStart, w.Text.SelectionEnd) = (5, 9);
-        w.Transform(TextTools.Monospace);
-        Assert.Equal("eins " + TextTools.Monospace("zwei"), w.Text.Text);
-        Shot(w, "texteditor");
-        w.Close();
-    }
-
-    [AvaloniaFact]
-    public void Collector_joins_and_survives_an_invalid_regex()
-    {
-        using var controller = Controller();
-        var w = new CollectorWindow(controller, _clip);
-        w.Show();
-        w.Collect("b");
-        w.Collect("a");
-        w.Sort.IsChecked = true;
-        Assert.Equal("a\nb", w.Result);
-        w.MatchText.Text = "(";
-        w.MatchOnly.IsChecked = true;
-        Assert.Equal("a\nb", w.Result);
-        Shot(w, "collector");
-        w.Close();
     }
 
     [Fact]

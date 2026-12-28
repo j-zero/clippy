@@ -47,6 +47,8 @@ public sealed class Settings(string path)
     public IReadOnlyList<string> GetStrings(string key) =>
         Get(key) is IEnumerable<object?> list ? list.OfType<string>().ToList() : [];
 
+    public IReadOnlyDictionary<string, object?> GetMap(string key) => Get(key) as Dictionary<string, object?> ?? [];
+
     private object? Get(string key)
     {
         lock (_lock) return _values.GetValueOrDefault(key);

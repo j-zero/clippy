@@ -42,6 +42,14 @@ Aktionen und Makros lassen sich auch unter „Einstellungen“ mit Vorschau bear
 eigene Kommentare darin stehen danach nur noch in der `.bak`-Datei. Die Funktion `Script` gibt den Text an ein eigenes
 Programm und übernimmt dessen Ausgabe: `{"Script": {"Command": "sort", "Arguments": "-u"}}`.
 
+### Texteditor und String Collector
+
+Der Texteditor bearbeitet die Zwischenablage oder Textdateien. Funktionen wie „Zeilen sortieren“ wirken auf die Markierung,
+ohne Markierung auf den ganzen Text. Strg+F sucht, Strg+H ersetzt, Strg+Enter kopiert alles und schließt das Fenster.
+
+Der String Collector sammelt, solange er offen ist, jeden kopierten Text und gibt alles zusammen aus, zum Beispiel als
+SQL- oder JSON-Liste. Gesammeltes bleibt beim Schließen des Fensters erhalten, bis Clippy beendet wird.
+
 ### Hochladen
 
 In `Clippy.settings` entweder ein SFTP-Ziel oder ein eigenes Skript eintragen:

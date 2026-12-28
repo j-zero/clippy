@@ -6,6 +6,8 @@ namespace Clippy.Core.Text;
 
 public static partial class TextTools
 {
+    private const int Stroke = 0x336;
+
     public static string TitleCase(string s) => CultureInfo.CurrentCulture.TextInfo.ToTitleCase(s.ToLower());
 
     public static string SwapCase(string s) =>
@@ -20,6 +22,12 @@ public static partial class TextTools
     });
 
     public static string Monospace(string s) => MapLetters(s, 0x1D670, 0x1D68A, _ => 0);
+    public static string Bold(string s) => MapLetters(s, 0x1D5D4, 0x1D5EE, _ => 0);
+    public static string Italic(string s) => MapLetters(s, 0x1D608, 0x1D622, _ => 0);
+
+    /// <summary>Turns the letters of all these styles back into ordinary ones and removes strokes.</summary>
+    public static string PlainLetters(string s) => string.Concat(s.EnumerateRunes().Where(r => r.Value != Stroke).Select(r =>
+        r.Value is >= 0x1D400 and <= 0x1D7FF or 0x212D or 0x210C or 0x2111 or 0x211C or 0x2128 ? r.ToString().Normalize(NormalizationForm.FormKC) : r.ToString()));
 
     /// <summary>Combining marks attach to the character before them, so the stroke follows each character.</summary>
     public static string Strikethrough(string s)
@@ -28,7 +36,7 @@ public static partial class TextTools
         foreach (var rune in s.EnumerateRunes())
         {
             sb.Append(rune);
-            if (rune.Value is not ('\n' or '\r')) sb.Append('\u0336');
+            if (rune.Value is not ('\n' or '\r')) sb.Append((char)Stroke);
         }
         return sb.ToString();
     }
@@ -39,11 +47,15 @@ public static partial class TextTools
         return string.Concat(s.Select(c => random.Next(2) == 0 ? char.ToUpper(c) : char.ToLower(c)));
     }
 
-    public static int CountWords(string s) => WordRegex().Count(s);
+    /// <summary>Styled letters count like ordinary ones; regular expressions do not recognise them as letters.</summary>
+    public static int CountWords(string s) => WordRegex().Count(PlainLetters(s));
 
     public static int CountLines(string s) => s.Length == 0 ? 0 : s.AsSpan().Count('\n') + 1;
 
-    public static string Describe(string s) => $"{s.Length} Zeichen, {CountWords(s)} Wörter, {CountLines(s)} Zeilen";
+    public static string Describe(string s) =>
+        $"{new StringInfo(s).LengthInTextElements} Zeichen, {Count(CountWords(s), "Wort", "Wörter")}, {Count(CountLines(s), "Zeile", "Zeilen")}";
+
+    public static string Count(int n, string one, string many) => $"{n} {(n == 1 ? one : many)}";
 
     private static string MapLetters(string s, int upper, int lower, Func<char, int> exceptions)
     {

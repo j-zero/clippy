@@ -20,6 +20,8 @@ public sealed record PlatformServices(ISystemClipboard Clipboard, IDesktop Deskt
 public class ClippyApp(PlatformServices? services) : Application, IClippyUi, IMenuWindows
 {
     private readonly Dictionary<Type, Window> _single = [];
+    /// <summary>Stays when the collector window is closed, until Clippy ends.</summary>
+    private readonly System.Collections.ObjectModel.ObservableCollection<CollectedText> _collected = [];
     private ClippyController _controller = null!;
     private MenuModel _menu = null!;
     private Tesseract _recognizer = null!;
@@ -203,8 +205,13 @@ public class ClippyApp(PlatformServices? services) : Application, IClippyUi, IMe
         window.Activate();
     }
 
-    void IMenuWindows.OpenTextEditor() => ShowSingle(() => new TextEditorWindow(Services.Clipboard));
-    void IMenuWindows.OpenCollector() => ShowSingle(() => new CollectorWindow(_controller, Services.Clipboard));
+    public void OpenTextEditor(string? text = null)
+    {
+        ShowSingle(() => new TextEditorWindow(Services.Clipboard, _controller.Settings, Services.Paths, text == null));
+        if (text != null) ((TextEditorWindow)_single[typeof(TextEditorWindow)]).SetText(text);
+    }
+
+    void IMenuWindows.OpenCollector() => ShowSingle(() => new CollectorWindow(_controller, Services.Clipboard, _collected, Services.Paths, text => OpenTextEditor(text)));
     void IMenuWindows.OpenThumbnails() => ShowSingle(() => new ThumbnailsWindow(Services.Paths.PicturesDir, Services.Clipboard, OpenImage,
         path => { ((IMenuWindows)this).OpenGuide(); ((GuideWindow)_single[typeof(GuideWindow)]).AddFile(path); },
         _controller.Uploader.Destination, path => Execute(() => _controller.UploadAsync(path))));
