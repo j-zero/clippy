@@ -11,9 +11,11 @@ namespace Clippy.App.Editor;
 /// <summary>Input for the text tool. Writes to the options; the canvas shows the result live.</summary>
 public sealed class TextPanel : Border
 {
+    internal const string Placeholder = "Text eingeben…";
+
     private readonly EditorOptions _options;
     private readonly Border _style = new();
-    private readonly TextBox _text = new() { AcceptsReturn = true, MinHeight = 80, PlaceholderText = "Text eingeben…" };
+    private readonly TextBox _text = new() { AcceptsReturn = true, MinHeight = 80, PlaceholderText = Placeholder };
 
     public event Action? Changed;
     public event Action? Accepted;
@@ -24,14 +26,15 @@ public sealed class TextPanel : Border
         _options = options;
         Width = 260;
         Padding = new Thickness(8);
+        var ok = new Button { Content = "Einfügen", Classes = { "accent" }, IsEnabled = false };
         // Not TextChanged: that event arrives late and would overwrite newer content.
         _text.PropertyChanged += (_, e) =>
         {
             if (e.Property != TextBox.TextProperty) return;
             options.TextContent = _text.Text ?? "";
+            ok.IsEnabled = options.TextContent.Length > 0;
             Changed?.Invoke();
         };
-        var ok = new Button { Content = "Einfügen", Classes = { "accent" } };
         ok.Click += (_, _) => { Accepted?.Invoke(); _text.Text = ""; };
         var cancel = new Button { Content = "Abbrechen" };
         cancel.Click += (_, _) => { _text.Text = ""; Cancelled?.Invoke(); };

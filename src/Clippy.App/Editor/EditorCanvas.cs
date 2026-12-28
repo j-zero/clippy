@@ -315,12 +315,23 @@ public sealed class EditorCanvas : Control
     {
         if (_selection.Moving is { } moving) return moving;
         if ((_drag ?? _placement) == null) return null;
-        var preview = ToolActions.CreateObject(Tool, NeedsPanel(Tool) ? _placement! : _drag!, _options, _document.Objects, _image!.Width, _image.Height);
+        var preview = NeedsPanel(Tool) ? PlacedText()
+            : ToolActions.CreateObject(Tool, _drag!, _options, _document.Objects, _image!.Width, _image.Height);
         if (preview == null && _editing == null) return null;
         var objects = _document.Objects.ToList();
         if (_editing is { } index) objects.RemoveAt(index);
         if (preview != null) objects.Insert(_editing ?? objects.Count, preview);
         return objects;
+    }
+
+    /// <summary>The text or speech bubble that is being entered. A pale placeholder shows its place while it is empty.</summary>
+    internal TextualObject? PlacedText()
+    {
+        if (_placement == null || _image == null || !NeedsPanel(Tool)) return null;
+        var text = ToolActions.CreateObject(Tool, _placement, _options, _document.Objects, _image.Width, _image.Height, TextPanel.Placeholder) as TextualObject;
+        if (text == null || _options.TextContent.Length > 0) return text;
+        var color = text.Style.Color;
+        return text with { Style = text.Style with { Color = color.WithAlpha((byte)(color.Alpha / 2)) } };
     }
 
     public override void Render(DrawingContext context)
@@ -368,6 +379,8 @@ public sealed class EditorCanvas : Control
         c.Translate((float)_viewport.OffsetX, (float)_viewport.OffsetY);
         c.Scale((float)Zoom);
         _selection.Draw(c, Zoom);
+        var px = (float)(1 / Zoom);
+        if (PlacedText() is { } text) Core.Imaging.Drawing.DashedFrame(c, SKRect.Inflate(text.Bounds, 4 * px, 4 * px), px);
         c.Restore();
     }
 

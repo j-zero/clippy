@@ -33,6 +33,10 @@ public sealed class EditorWindow : Window
     private readonly ToggleButton _pipette = new() { Content = Icons.Create("pipette"), Classes = { "tool" }, Focusable = false };
     private readonly TextBlock _status = new() { Margin = new Thickness(8, 3) };
     private readonly ColorPicker _color = new() { VerticalAlignment = VerticalAlignment.Center };
+    // Speech bubbles have two colors, so only there the pickers need labels.
+    private readonly ColorPicker _textColor = new();
+    private readonly TextBlock _textColorLabel = new() { Text = "Text und Rand" };
+    private readonly TextBlock _fillLabel = new() { Text = "Füllung" };
     private readonly TextPanel _textPanel;
     private Tool _previousTool = Tool.Shape;
     private bool _updatingColor;
@@ -181,7 +185,10 @@ public sealed class EditorWindow : Window
         var colorKey = EditorOptions.ColorKey(tool);
         var color = colorKey != null ? _options.Colors[colorKey] : selected?.MainColor;
         _color.IsVisible = color != null;
-        if (color is { } c) ShowColor(c);
+        if (color is { } c) ShowColor(_color, c);
+        var bubble = selected as BubbleObject;
+        _textColor.IsVisible = _textColorLabel.IsVisible = _fillLabel.IsVisible = tool == Tool.Bubble || bubble != null;
+        if (_textColor.IsVisible) ShowColor(_textColor, bubble?.Style.Color ?? _options.TextStyle.Color);
         _pipette.IsVisible = colorKey != null;
         _pipette.IsChecked = Canvas.Tool == Tool.Pipette;
 
@@ -201,7 +208,7 @@ public sealed class EditorWindow : Window
         _options.TextContent = text.Content;
         _options.TextStyle = text.Style;
         if (text is BubbleObject bubble) _options.Colors["Bubble"] = bubble.Fill;
-        else _options.Colors["Text"] = text.Style.Color;
+        _options.Colors["Text"] = text.Style.Color;
         _textPanel.Reload();
         SelectTool(text is BubbleObject ? Tool.Bubble : Tool.Text);
         Canvas.BeginEdit(index);
@@ -345,6 +352,22 @@ public sealed class EditorWindow : Window
             if (EditorOptions.ColorKey(Canvas.Tool == Tool.Pipette ? _previousTool : Canvas.Tool) is { } key) SetColor(key, color);
             else if (Canvas.Tool == Tool.Select) Canvas.ChangeSelected(o => o.WithColor(color), "color");
         };
+        _textColor.ColorChanged += (_, e) =>
+        {
+            if (_updatingColor) return;
+            var color = new SKColor(e.NewColor.R, e.NewColor.G, e.NewColor.B, e.NewColor.A);
+            if (Canvas.Tool == Tool.Select)
+            {
+                Canvas.ChangeSelected(o => o is BubbleObject b ? b with { Style = b.Style with { Color = color } } : o, "textcolor");
+                return;
+            }
+            _options.Colors["Text"] = color;
+            _options.TextStyle = _options.TextStyle with { Color = color };
+            Canvas.InvalidateVisual();
+        };
+        AddOption(_textColorLabel);
+        AddOption(_textColor, "Farbe von Text und Rand");
+        AddOption(_fillLabel);
         AddOption(_color, "Farbe");
         _pipette.Click += (_, _) => SelectTool(Canvas.Tool == Tool.Pipette ? _previousTool : Tool.Pipette);
         AddOption(_pipette, "Pipette: Farbe aus dem Bild aufnehmen");
@@ -354,14 +377,14 @@ public sealed class EditorWindow : Window
     {
         _options.Colors[key] = color;
         if (key == "Text") _options.TextStyle = _options.TextStyle with { Color = color };
-        ShowColor(color);
+        ShowColor(_color, color);
         Canvas.InvalidateVisual();
     }
 
-    private void ShowColor(SKColor c)
+    private void ShowColor(ColorPicker picker, SKColor c)
     {
         _updatingColor = true;
-        _color.Color = MediaColor.FromArgb(c.Alpha, c.Red, c.Green, c.Blue);
+        picker.Color = MediaColor.FromArgb(c.Alpha, c.Red, c.Green, c.Blue);
         _updatingColor = false;
     }
 

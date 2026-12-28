@@ -242,6 +242,50 @@ public sealed class EditorTests : IDisposable
         w.Close();
     }
 
+    [AvaloniaFact]
+    public void Empty_text_shows_where_it_will_be_but_is_never_inserted()
+    {
+        var w = Open();
+        foreach (var tool in new[] { Tool.Text, Tool.Bubble })
+        {
+            w.SelectTool(tool);
+            Drag(w, (100, 250), (200, 150));
+            Assert.True(SKRect.Inflate(w.Canvas.PlacedText()!.Bounds, 5, 5).Contains(200, 150)); // left-aligned text starts at the point
+            using (var frame = w.CaptureRenderedFrame()!)
+                if (Environment.GetEnvironmentVariable("CLIPPY_SHOTS") is { Length: > 0 } shots) frame.Save(Path.Combine(shots, $"empty-{tool}.png"), new Avalonia.Media.Imaging.PngBitmapEncoderOptions());
+            w.Canvas.CommitPlacement();
+            Assert.Empty(w.Document.Objects);
+        }
+        w.SelectTool(Tool.Select);
+        Assert.Null(w.Canvas.PlacedText());
+        w.Close();
+    }
+
+    [AvaloniaFact]
+    public void Bubbles_have_separate_text_and_fill_colors()
+    {
+        var w = Open();
+        var picker = w.OptionBar.Children.OfType<ColorPicker>().Single(p => ToolTip.GetTip(p) as string == "Farbe von Text und Rand");
+        w.SelectTool(Tool.Text);
+        Assert.False(picker.IsVisible);
+        w.SelectTool(Tool.Bubble);
+        Assert.True(picker.IsVisible);
+        picker.Color = Avalonia.Media.Colors.Blue;
+        w.TextPanel.Input.Text = "Hallo";
+        Drag(w, (100, 250), (200, 150));
+        w.Canvas.CommitPlacement();
+        var bubble = Assert.IsType<BubbleObject>(Assert.Single(w.Document.Objects));
+        Assert.Equal((SKColors.Blue, SKColors.White), (bubble.Style.Color, bubble.Fill));
+        w.SelectTool(Tool.Select);
+        Assert.False(picker.IsVisible);
+        Drag(w, (200, 150), (200, 150));
+        Assert.True(picker.IsVisible);
+        picker.Color = Avalonia.Media.Colors.Green;
+        bubble = Assert.IsType<BubbleObject>(w.Document.Objects[0]);
+        Assert.Equal((SKColors.Green, SKColors.White), (bubble.Style.Color, bubble.Fill));
+        w.Close();
+    }
+
     private static List<string> VisibleOptions(EditorWindow w) =>
         w.OptionBar.Children.Where(c => c.IsVisible).Select(c => ToolTip.GetTip(c) as string).OfType<string>().ToList();
 

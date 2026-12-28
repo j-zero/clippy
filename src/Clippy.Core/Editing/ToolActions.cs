@@ -20,14 +20,16 @@ public sealed class Drag(SKPoint start)
 public static class ToolActions
 {
     /// <summary>The object a drawing tool creates; null for other tools or if the gesture has no effect.</summary>
-    public static EditorObject? CreateObject(Tool tool, Drag drag, EditorOptions o, IReadOnlyList<EditorObject> existing, int width, int height)
+    /// <param name="placeholder">Stands in for a text that is still empty, only for the preview.</param>
+    public static EditorObject? CreateObject(Tool tool, Drag drag, EditorOptions o, IReadOnlyList<EditorObject> existing, int width, int height, string placeholder = "")
     {
+        var text = o.TextContent.Length == 0 ? placeholder : o.TextContent;
         switch (tool)
         {
             case Tool.Paint: return new StrokeObject(drag.Points.ToList(), o.Colors["Paint"], o.LineWidth, o.Rainbow);
             case Tool.Step: return new StepObject(o.NextStep ?? NextNumber(existing), drag.End, o.Colors["Step"], o.LineWidth);
-            case Tool.Text: return o.TextContent.Length == 0 ? null : new TextObject(o.TextContent, drag.End, o.TextStyle);
-            case Tool.Bubble: return o.TextContent.Length == 0 ? null : new BubbleObject(o.TextContent, drag.Start, drag.End, o.TextStyle, o.Colors["Bubble"]);
+            case Tool.Text: return text.Length == 0 ? null : new TextObject(text, drag.End, o.TextStyle);
+            case Tool.Bubble: return text.Length == 0 ? null : new BubbleObject(text, drag.Start, drag.End, o.TextStyle, o.Colors["Bubble"]);
         }
         if (drag.IsClick) return null;
         return tool switch
