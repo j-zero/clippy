@@ -4,6 +4,7 @@ using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Styling;
+using Avalonia.VisualTree;
 using Clippy.App;
 using Clippy.App.Editor;
 using Clippy.App.Platform;
@@ -217,6 +218,32 @@ public sealed class EditorTests : IDisposable
         }
         finally { File.Delete(path); }
     }
+
+    [AvaloniaFact]
+    public void Option_bar_shows_only_what_the_tool_uses()
+    {
+        var w = Open();
+        w.SelectTool(Tool.Arrow);
+        Assert.Equal(["Spitze", "Linienstärke", "Farbe", "Pipette: Farbe aus dem Bild aufnehmen"], VisibleOptions(w));
+        w.SelectTool(Tool.Pipette);
+        Assert.Contains("Spitze", VisibleOptions(w));
+        w.SelectTool(Tool.Crop);
+        Assert.Empty(VisibleOptions(w));
+        w.SelectTool(Tool.Arrow);
+        Drag(w, (300, 200), (200, 200));
+        w.SelectTool(Tool.Select);
+        Assert.Empty(VisibleOptions(w));
+        Drag(w, (250, 200), (250, 200));
+        Assert.Equal(["Linienstärke", "Farbe"], VisibleOptions(w));
+        var width = w.GetVisualDescendants().OfType<ComboBox>().Single(b => ToolTip.GetTip(b) as string == "Linienstärke");
+        Assert.Equal(2, width.SelectedIndex);
+        width.SelectedIndex = 4;
+        Assert.Equal(5, Assert.IsType<ArrowObject>(w.Document.Objects[0]).Width);
+        w.Close();
+    }
+
+    private static List<string> VisibleOptions(EditorWindow w) =>
+        w.OptionBar.Children.Where(c => c.IsVisible).Select(c => ToolTip.GetTip(c) as string).OfType<string>().ToList();
 
     private static async Task<bool> HasTesseract()
     {

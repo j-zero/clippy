@@ -22,13 +22,21 @@ public sealed class EditorWindow : Window
     private readonly AppPaths _paths;
     private readonly EditorOptions _options = new();
     private readonly Dictionary<Tool, ToggleButton> _toolButtons = [];
-    private readonly Dictionary<string, Border> _colorStrips = [];
-    private readonly WrapPanel _toolbar = new() { Margin = new Thickness(4, 2) };
+    private readonly Dictionary<Tool, string> _toolNames = [];
+    private readonly Dictionary<Tool, Control[]> _toolOptions = [];
+    private readonly DockPanel _menuBar = new() { Margin = new Thickness(4, 2) };
+    private readonly StackPanel _palette = new() { Margin = new Thickness(6, 0, 6, 6) };
+    private readonly ScrollViewer _paletteArea = new() { VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+    private readonly WrapPanel _optionBar = new() { Margin = new Thickness(8, 2), MinHeight = 40 };
+    private readonly TextBlock _toolName = new() { FontWeight = Avalonia.Media.FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 16, 0) };
+    private readonly ComboBox _lineWidth = new();
+    private readonly ToggleButton _pipette = new() { Content = Icons.Create("pipette"), Classes = { "tool" }, Focusable = false };
     private readonly TextBlock _status = new() { Margin = new Thickness(8, 3) };
     private readonly ColorPicker _color = new() { VerticalAlignment = VerticalAlignment.Center };
     private readonly TextPanel _textPanel;
     private Tool _previousTool = Tool.Shape;
     private bool _updatingColor;
+    private bool _updatingWidth;
     private bool _autoCopy;
     private Side? _appendSide;
     private ResizeMode _resizeMode = ResizeMode.Bicubic;
@@ -38,6 +46,7 @@ public sealed class EditorWindow : Window
     internal EditorCanvas Canvas { get; }
     internal EditorOptions Options => _options;
     internal TextPanel TextPanel => _textPanel;
+    internal Panel OptionBar => _optionBar;
 
     public EditorWindow(ISystemClipboard clipboard, Settings settings, AppPaths paths, ITextRecognizer recognizer)
     {
@@ -53,14 +62,19 @@ public sealed class EditorWindow : Window
         Canvas = new EditorCanvas(Document, _options);
         LoadSettings();
         _textPanel = new TextPanel(_options) { IsVisible = false };
-        BuildToolbar();
+        BuildMenuBar();
+        BuildPalette();
+        BuildOptionBar();
+        _paletteArea.Content = _palette;
 
         var root = new DockPanel();
-        DockPanel.SetDock(_toolbar, Dock.Top);
+        DockPanel.SetDock(_menuBar, Dock.Top);
+        DockPanel.SetDock(_optionBar, Dock.Top);
+        DockPanel.SetDock(_paletteArea, Dock.Left);
         DockPanel.SetDock(_status, Dock.Bottom);
         DockPanel.SetDock(_textPanel, Dock.Right);
         DockPanel.SetDock(_redactPanel, Dock.Right);
-        root.Children.AddRange([_toolbar, _status, _textPanel, _redactPanel, Canvas]);
+        root.Children.AddRange([_menuBar, _optionBar, _status, _paletteArea, _textPanel, _redactPanel, Canvas]);
         Content = root;
 
         Canvas.StatusChanged += UpdateStatus;
@@ -77,7 +91,7 @@ public sealed class EditorWindow : Window
         _textPanel.Changed += Canvas.InvalidateVisual;
         _textPanel.Accepted += () => { Canvas.CommitPlacement(); SelectTool(_previousTool); };
         Canvas.EditRequested += EditText;
-        Canvas.SelectionChanged += ShowSelectedColor;
+        Canvas.SelectionChanged += () => { if (Canvas.Tool == Tool.Select) ShowToolOptions(); };
         _textPanel.Cancelled += () => SelectTool(_previousTool);
         _redactPanel.SelectionChanged += () => Canvas.Suggestions = _redactPanel.Selected;
         _redactPanel.Accepted += RedactSuggestions;
@@ -149,12 +163,36 @@ public sealed class EditorWindow : Window
         if (tool is not (Tool.Pipette or Tool.Text or Tool.Bubble or Tool.View)) _previousTool = tool;
         Canvas.Tool = tool;
         foreach (var (key, button) in _toolButtons) button.IsChecked = key == tool;
-        _toolbar.IsVisible = _status.IsVisible = tool != Tool.View;
+        _menuBar.IsVisible = _optionBar.IsVisible = _paletteArea.IsVisible = _status.IsVisible = tool != Tool.View;
         _textPanel.IsVisible = EditorCanvas.NeedsPanel(tool);
         if (_textPanel.IsVisible) _textPanel.FocusText();
-        var colorKey = EditorOptions.ColorKey(tool == Tool.Pipette ? _previousTool : tool);
-        _color.IsEnabled = colorKey != null;
-        if (colorKey != null) ShowColor(_options.Colors[colorKey]);
+        ShowToolOptions();
+    }
+
+    /// <summary>Shows only the options that affect the active tool or the selected object.</summary>
+    private void ShowToolOptions()
+    {
+        var tool = Canvas.Tool == Tool.Pipette ? _previousTool : Canvas.Tool;
+        var selected = tool == Tool.Select ? Canvas.SelectedObject : null;
+        _toolName.Text = _toolNames.GetValueOrDefault(tool);
+        foreach (var (key, controls) in _toolOptions)
+            foreach (var control in controls) control.IsVisible = key == tool;
+
+        var colorKey = EditorOptions.ColorKey(tool);
+        var color = colorKey != null ? _options.Colors[colorKey] : selected?.MainColor;
+        _color.IsVisible = color != null;
+        if (color is { } c) ShowColor(c);
+        _pipette.IsVisible = colorKey != null;
+        _pipette.IsChecked = Canvas.Tool == Tool.Pipette;
+
+        // Objects without a line return themselves.
+        var hasWidth = selected != null && !ReferenceEquals(selected.WithLineWidth(1), selected);
+        _lineWidth.IsVisible = hasWidth || tool is Tool.Shape or Tool.Arrow or Tool.Paint or Tool.Underline or Tool.Step;
+        _updatingWidth = true;
+        _lineWidth.SelectedIndex = hasWidth
+            ? Enumerable.Range(0, LineWidths.Length).Where(i => selected!.WithLineWidth(i + 1).Equals(selected)).FirstOrDefault(-1)
+            : (int)_options.LineWidth - 1;
+        _updatingWidth = false;
     }
 
     private void EditText(TextualObject text)
@@ -169,13 +207,6 @@ public sealed class EditorWindow : Window
         Canvas.BeginEdit(index);
     }
 
-    private void ShowSelectedColor()
-    {
-        if (Canvas.Tool != Tool.Select) return;
-        _color.IsEnabled = Canvas.SelectedObject?.MainColor != null;
-        if (Canvas.SelectedObject?.MainColor is { } color) ShowColor(color);
-    }
-
     private void SetLineWidth(int width)
     {
         _options.LineWidth = width;
@@ -184,122 +215,148 @@ public sealed class EditorWindow : Window
 
     private void Nudge(float x, float y) => Canvas.ChangeSelected(o => o.MovedBy(new SKPoint(x, y)), "nudge");
 
-    private void BuildToolbar()
+    private static readonly string[] LineWidths = ["Präzise (1px)", "Grazil (2px)", "Normal (3px)", "Stabil (4px)", "Thicker than oatmeal (5px)"];
+
+    private void BuildMenuBar()
     {
-        Add(MenuButton("open", "Bild öffnen",
-            Item("Datei öffnen…", () => _ = OpenDialog()),
-            Item("Bild aus Zwischenablage öffnen", () => _ = Paste()),
-            Item("Bild leeren", () => ShowImage(ImageOps.New(800, 600)))));
-        Add(MenuButton("append", "Neue Bilder überschreiben oder anfügen",
-            Radio("append", "Überschreiben", true, () => _appendSide = null),
-            Radio("append", "Unten anfügen", false, () => _appendSide = Side.Bottom),
-            Radio("append", "Rechts anfügen", false, () => _appendSide = Side.Right),
-            Radio("append", "Links anfügen", false, () => _appendSide = Side.Left),
-            Radio("append", "Oben anfügen", false, () => _appendSide = Side.Top)));
-        Add(MenuButton("save", "Speichern",
-            Item("PNG speichern", () => SaveNew(".png")), Item("JPEG speichern", () => SaveNew(".jpg")),
-            Item("BMP speichern", () => SaveNew(".bmp")), Item("TIFF speichern", () => SaveNew(".tiff")),
-            Item("Bearbeitbar speichern (SVG, enthält das Bild unter den Formen)", () => SaveNew(SvgFile.Extension)),
-            Item("Speichern unter…", () => _ = SaveAs()), Item("In derselben Datei speichern", SaveInPlace)));
-        Add(MenuButton("copy", "Kopieren",
-            Item("In die Zwischenablage kopieren", () => _ = Copy()),
+        var menu = new Menu { VerticalAlignment = VerticalAlignment.Center };
+        menu.Items.Add(Sub("_Datei",
+            Item("Datei öffnen… (Strg+O)", () => _ = OpenDialog()),
+            Item("Bild aus Zwischenablage öffnen (Strg+V)", () => _ = Paste()),
+            Item("Bild leeren", () => ShowImage(ImageOps.New(800, 600))),
+            Sub("Neue Bilder",
+                Radio("append", "Überschreiben", true, () => _appendSide = null),
+                Radio("append", "Unten anfügen", false, () => _appendSide = Side.Bottom),
+                Radio("append", "Rechts anfügen", false, () => _appendSide = Side.Right),
+                Radio("append", "Links anfügen", false, () => _appendSide = Side.Left),
+                Radio("append", "Oben anfügen", false, () => _appendSide = Side.Top)),
+            new Separator(),
+            Item("In derselben Datei speichern (Strg+S)", SaveInPlace),
+            Item("Speichern unter…", () => _ = SaveAs()),
+            Sub("Als neue Datei speichern",
+                Item("PNG", () => SaveNew(".png")), Item("JPEG", () => SaveNew(".jpg")),
+                Item("BMP", () => SaveNew(".bmp")), Item("TIFF", () => SaveNew(".tiff")),
+                Item("Bearbeitbar (SVG, enthält das Bild unter den Formen)", () => SaveNew(SvgFile.Extension))),
+            new Separator(),
+            Item("In die Zwischenablage kopieren (Strg+C)", () => _ = Copy()),
             Check("Nach dem Bearbeiten automatisch kopieren", _autoCopy, v => { _autoCopy = v; _settings.Set("AutoCopyToClipboard", v); })));
-        Add(ActionButton("undo", "Rückgängig (Strg+Z)", () => Document.Undo()));
-        Add(ActionButton("redo", "Wiederholen (Strg+Y)", () => Document.Redo()));
-        Add(MenuButton("zoom", "Ansicht",
+        menu.Items.Add(Sub("_Bild",
+            Sub("Drehen und spiegeln",
+                Item("90° drehen", () => Apply(b => ImageOps.Apply(b, Transform.Rotate90))),
+                Item("270° drehen", () => Apply(b => ImageOps.Apply(b, Transform.Rotate270))),
+                Item("Horizontal spiegeln", () => Apply(b => ImageOps.Apply(b, Transform.FlipHorizontal))),
+                Item("Vertikal spiegeln", () => Apply(b => ImageOps.Apply(b, Transform.FlipVertical)))),
+            Sub("Größe ändern", [
+                .. new[] { 200, 150, 125, 75, 50, 25 }.Select(p => Item($"{p} %", () => Scale(p / 100.0))),
+                new Separator(),
+                .. new[] { 720, 1080, 1280, 1440, 1920, 2560 }.Select(m => Item($"Maximal {m} px", () => LimitSize(m))),
+                new Separator(),
+                Radio("mode", "Bikubisch", true, () => _resizeMode = ResizeMode.Bicubic),
+                Radio("mode", "Bilinear", false, () => _resizeMode = ResizeMode.Bilinear),
+                Radio("mode", "Nearest Neighbour", false, () => _resizeMode = ResizeMode.NearestNeighbour)]),
+            Item("Seitenverhältnis anpassen", () => Apply(b =>
+                ImageOps.LimitAspectRatio(b, _settings.GetDouble("AutoGrowOnSmallAspectRatioValue")))),
+            Sub("Rahmeneffekte",
+                Item("Schatten", () => Apply(b => FrameEffects.Shadow(b))),
+                Item("Ecken leicht abrunden", () => Apply(b => FrameEffects.RoundCorners(b, 8))),
+                Item("Ecken stark abrunden", () => Apply(b => FrameEffects.RoundCorners(b, 20))),
+                Item("Abrisskante unten", () => Apply(b => FrameEffects.TearEdge(b, Side.Bottom))),
+                Item("Abrisskante oben", () => Apply(b => FrameEffects.TearEdge(b, Side.Top))),
+                Item("Abrisskante links", () => Apply(b => FrameEffects.TearEdge(b, Side.Left))),
+                Item("Abrisskante rechts", () => Apply(b => FrameEffects.TearEdge(b, Side.Right)))),
+            new Separator(),
+            Item("Text erkennen und kopieren (Strg+T)", () => _ = CopyRecognizedText()),
+            Item("Sensible Daten suchen und schwärzen… (Strg+R)", () => _ = SuggestRedactions())));
+        menu.Items.Add(Sub("_Ansicht",
             Item("Automatisch", () => Canvas.FitToWindow()), Item("Anpassen", () => Canvas.FitToWindow(enlarge: true)),
             Item("Original (100 %)", () => Canvas.SetZoom(1)), Item("200 %", () => Canvas.SetZoom(2)),
+            new Separator(),
+            Item("Ansichtsmodus (Esc beendet)", () => SelectTool(Tool.View)),
             Check("Lupe", Canvas.ShowMagnifier, v => { Canvas.ShowMagnifier = v; _settings.Set("ShowMagnifier", v); }),
             Check("Immer im Vordergrund", false, v => Topmost = v)));
-        Add(MenuButton("rotate", "Drehen und Spiegeln",
-            Item("Horizontal spiegeln", () => Apply(b => ImageOps.Apply(b, Transform.FlipHorizontal))),
-            Item("Vertikal spiegeln", () => Apply(b => ImageOps.Apply(b, Transform.FlipVertical))),
-            Item("90° drehen", () => Apply(b => ImageOps.Apply(b, Transform.Rotate90))),
-            Item("270° drehen", () => Apply(b => ImageOps.Apply(b, Transform.Rotate270)))));
-        Add(MenuButton("frame", "Rahmeneffekte",
-            Item("Schatten", () => Apply(b => FrameEffects.Shadow(b))),
-            Item("Ecken leicht abrunden", () => Apply(b => FrameEffects.RoundCorners(b, 8))),
-            Item("Ecken stark abrunden", () => Apply(b => FrameEffects.RoundCorners(b, 20))),
-            Item("Abrisskante unten", () => Apply(b => FrameEffects.TearEdge(b, Side.Bottom))),
-            Item("Abrisskante oben", () => Apply(b => FrameEffects.TearEdge(b, Side.Top))),
-            Item("Abrisskante links", () => Apply(b => FrameEffects.TearEdge(b, Side.Left))),
-            Item("Abrisskante rechts", () => Apply(b => FrameEffects.TearEdge(b, Side.Right)))));
-        Add(MenuButton("ocr", "Texterkennung",
-            Item("Text kopieren (Strg+T)", () => _ = CopyRecognizedText()),
-            Item("Sensible Daten suchen und schwärzen… (Strg+R)", () => _ = SuggestRedactions())));
-        Add(MenuButton("resize", "Bildgröße ändern", [
-            .. new[] { 200, 150, 125, 75, 50, 25 }.Select(p => Item($"{p} %", () => Scale(p / 100.0))),
-            .. new[] { 1280, 1920, 2560, 720, 1080, 1440 }.Select(m => Item($"Maximal {m} px", () => LimitSize(m))),
-            Radio("mode", "Bikubisch", true, () => _resizeMode = ResizeMode.Bicubic),
-            Radio("mode", "Bilinear", false, () => _resizeMode = ResizeMode.Bilinear),
-            Radio("mode", "Nearest Neighbour", false, () => _resizeMode = ResizeMode.NearestNeighbour),
-            Item("Seitenverhältnis anpassen", () => Apply(b =>
-                ImageOps.LimitAspectRatio(b, _settings.GetDouble("AutoGrowOnSmallAspectRatioValue"))))]));
-        Add(new Separator { Width = 12, Opacity = 0 });
 
-        AddTool(Tool.Select, "select", "Objekte auswählen, verschieben und ändern (V). Doppelklick bearbeitet Text, Entf löscht");
-        AddTool(Tool.View, "view", "Ansichtsmodus (Esc beendet)");
-        AddTool(Tool.Crop, "crop", "Freistellen");
-        AddTool(Tool.Cut, "cut", "Zertrennen",
-            Check("Trennlinien anzeigen", _options.CutLines, v => { _options.CutLines = v; _settings.Set("DrawCutLines", v); }),
-            Check("Scherensymbol anzeigen", _options.Scissors, v => { _options.Scissors = v; _settings.Set("DrawScissors", v); }));
-        AddTool(Tool.Paint, "paint", "Malen",
-            Radio("paint", "Einzelfarbe", true, () => _options.Rainbow = false),
-            Radio("paint", "Regenbogen", false, () => _options.Rainbow = true));
-        AddTool(Tool.Arrow, "arrow", "Pfeil zeichnen",
-            Radio("arrow", "Einseitige Spitze", true, () => _options.ArrowBothEnds = false),
-            Radio("arrow", "Beidseitige Spitze", false, () => _options.ArrowBothEnds = true));
-        AddTool(Tool.Text, "text", "Text einfügen");
-        AddTool(Tool.Bubble, "bubble", "Sprechblase einfügen");
-        AddTool(Tool.Step, "step", "Nummerierte Schritte", Item("Bei 1 neu beginnen", () => { _options.NextStep = 1; SelectTool(Tool.Step); }));
-        AddTool(Tool.Spotlight, "spotlight", "Spotlight: Umgebung abdunkeln");
-        AddTool(Tool.Shape, "shape", "Form zeichnen", [
-            .. new[] { ("Rechteck", ShapeKind.Rectangle), ("Quadrat", ShapeKind.Square), ("Ellipse", ShapeKind.Ellipse), ("Kreis", ShapeKind.Circle) }
-                .Select(s => Radio("shape", s.Item1, s.Item2 == _options.Shape, () => _options.Shape = s.Item2)),
-            .. new[] { ("Keine Rundung", 0), ("Leichte Rundung", 4), ("Mittlere Rundung", 8), ("Starke Rundung", 16) }
-                .Select(r => Radio("corner", r.Item1, r.Item2 == 0, () => _options.CornerRadius = r.Item2))]);
-        AddTool(Tool.Underline, "underline", "Unterstreichen");
-        AddTool(Tool.Marker, "marker", "Markieren");
-        AddTool(Tool.Redact, "redact", "Schwärzen");
-        AddTool(Tool.Pixelate, "pixelate", "Verpixeln oder weichzeichnen. Der Bereich wird durch ein Zufallsmuster ersetzt und ist nicht rückrechenbar",
-            Radio("pixel", "Verpixeln", true, () => _options.Blur = false),
-            Radio("pixel", "Weichzeichnen", false, () => _options.Blur = true),
-            Check("Umkehren", false, v => _options.InvertPixelate = v));
-        AddTool(Tool.Color, "color", "Farbeffekt",
-            Radio("effect", "Schwarz/Weiß", true, () => _options.ColorEffect = ColorEffect.Grayscale),
-            Radio("effect", "Sepia", false, () => _options.ColorEffect = ColorEffect.Sepia),
-            Radio("effect", "Farbvariation", false, () => _options.ColorEffect = ColorEffect.Tint),
-            Radio("effect", "Floyd-Steinberg", false, () => _options.ColorEffect = ColorEffect.FloydSteinberg),
-            Check("Umkehren", false, v => _options.InvertColorEffect = v),
-            Item("Auf ganzes Bild anwenden", () => Apply(b => ImageOps.ApplyColor(b, _options.ColorEffect, _options.Colors["ColorVariation"]))));
-        AddTool(Tool.Invert, "invert", "Invertieren");
-        AddTool(Tool.Magnify, "magnify", "Bereich vergrößern", [
-            .. new (string, double?)[] { ("Automatisch", null), ("1,5x", 1.5), ("2,0x", 2), ("2,5x", 2.5) }
-                .Select(z => Radio("zoom", z.Item1, z.Item2 == null, () => _options.MagnifyFactor = z.Item2))]);
-        AddTool(Tool.Pipette, "pipette", "Pipette: Farbe für das aktuelle Werkzeug aufnehmen");
-        Add(MenuButton("lines", "Linienstärke", new[] { "Präzise", "Grazil", "Normal", "Stabil", "Thicker than oatmeal" }
-            .Select((name, i) => Radio("line", $"{name} ({i + 1}px)", i + 1 == (int)_options.LineWidth, () => SetLineWidth(i + 1))).ToArray()));
-        ToolTip.SetTip(_color, "Farbe des aktuellen Werkzeugs");
+        var quick = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(12, 0, 0, 0), Children =
+        {
+            ActionButton("undo", "Rückgängig (Strg+Z)", () => Document.Undo()),
+            ActionButton("redo", "Wiederholen (Strg+Y)", () => Document.Redo()),
+            ActionButton("copy", "In die Zwischenablage kopieren (Strg+C)", () => _ = Copy()),
+        } };
+        _menuBar.Children.AddRange([menu, quick]);
+    }
+
+    private void BuildPalette()
+    {
+        AddTools("Bearbeiten",
+            (Tool.Select, "select", "Auswählen", "Objekte auswählen, verschieben und ändern (V). Doppelklick bearbeitet Text, Entf löscht"),
+            (Tool.Crop, "crop", "Freistellen", null),
+            (Tool.Cut, "cut", "Zertrennen", null));
+        AddTools("Zeichnen",
+            (Tool.Shape, "shape", "Form", null),
+            (Tool.Arrow, "arrow", "Pfeil", null),
+            (Tool.Paint, "paint", "Malen", null),
+            (Tool.Marker, "marker", "Markieren", null),
+            (Tool.Underline, "underline", "Unterstreichen", null));
+        AddTools("Text",
+            (Tool.Text, "text", "Text", null),
+            (Tool.Bubble, "bubble", "Sprechblase", null),
+            (Tool.Step, "step", "Nummerierte Schritte", null));
+        AddTools("Verbergen",
+            (Tool.Redact, "redact", "Schwärzen", null),
+            (Tool.Pixelate, "pixelate", "Unkenntlich machen", "Verpixeln oder weichzeichnen. Der Bereich wird durch ein Zufallsmuster ersetzt und ist nicht rückrechenbar"));
+        AddTools("Effekte",
+            (Tool.Spotlight, "spotlight", "Spotlight", "Spotlight: Umgebung abdunkeln"),
+            (Tool.Magnify, "magnify", "Bereich vergrößern", null),
+            (Tool.Color, "color", "Farbeffekt", null),
+            (Tool.Invert, "invert", "Invertieren", null));
+    }
+
+    private void BuildOptionBar()
+    {
+        _optionBar.Children.Add(_toolName);
+        AddOptions(Tool.Cut,
+            CheckOption("Trennlinien anzeigen", _options.CutLines, v => { _options.CutLines = v; _settings.Set("DrawCutLines", v); }),
+            CheckOption("Scherensymbol anzeigen", _options.Scissors, v => { _options.Scissors = v; _settings.Set("DrawScissors", v); }));
+        AddOptions(Tool.Paint, Choice("Farbe", _options.Rainbow, v => _options.Rainbow = v, ("Einzelfarbe", false), ("Regenbogen", true)));
+        AddOptions(Tool.Arrow, Choice("Spitze", _options.ArrowBothEnds, v => _options.ArrowBothEnds = v, ("Einseitige Spitze", false), ("Beidseitige Spitze", true)));
+        AddOptions(Tool.Step, OptionButton("Bei 1 neu beginnen", () => _options.NextStep = 1));
+        AddOptions(Tool.Shape,
+            Choice("Form", _options.Shape, v => _options.Shape = v,
+                ("Rechteck", ShapeKind.Rectangle), ("Quadrat", ShapeKind.Square), ("Ellipse", ShapeKind.Ellipse), ("Kreis", ShapeKind.Circle)),
+            Choice("Ecken", _options.CornerRadius, v => _options.CornerRadius = v,
+                ("Keine Rundung", 0f), ("Leichte Rundung", 4f), ("Mittlere Rundung", 8f), ("Starke Rundung", 16f)));
+        AddOptions(Tool.Pixelate,
+            Choice("Verfahren", _options.Blur, v => _options.Blur = v, ("Verpixeln", false), ("Weichzeichnen", true)),
+            CheckOption("Umkehren", _options.InvertPixelate, v => _options.InvertPixelate = v));
+        AddOptions(Tool.Color,
+            Choice("Effekt", _options.ColorEffect, v => _options.ColorEffect = v,
+                ("Schwarz/Weiß", ColorEffect.Grayscale), ("Sepia", ColorEffect.Sepia), ("Farbvariation", ColorEffect.Tint), ("Floyd-Steinberg", ColorEffect.FloydSteinberg)),
+            CheckOption("Umkehren", _options.InvertColorEffect, v => _options.InvertColorEffect = v),
+            OptionButton("Auf ganzes Bild anwenden", () => Apply(b => ImageOps.ApplyColor(b, _options.ColorEffect, _options.Colors["ColorVariation"]))));
+        AddOptions(Tool.Magnify, Choice("Vergrößerung", _options.MagnifyFactor, v => _options.MagnifyFactor = v,
+            ("Automatisch", null), ("1,5x", 1.5), ("2,0x", 2), ("2,5x", 2.5)));
+
+        _lineWidth.ItemsSource = LineWidths;
+        _lineWidth.SelectionChanged += (_, _) => { if (!_updatingWidth && _lineWidth.SelectedIndex >= 0) SetLineWidth(_lineWidth.SelectedIndex + 1); };
+        AddOption(_lineWidth, "Linienstärke");
         _color.ColorChanged += (_, e) =>
         {
             if (_updatingColor) return;
             var color = new SKColor(e.NewColor.R, e.NewColor.G, e.NewColor.B, e.NewColor.A);
-            if (EditorOptions.ColorKey(Canvas.Tool) is { } key) SetColor(key, color);
+            if (EditorOptions.ColorKey(Canvas.Tool == Tool.Pipette ? _previousTool : Canvas.Tool) is { } key) SetColor(key, color);
             else if (Canvas.Tool == Tool.Select) Canvas.ChangeSelected(o => o.WithColor(color), "color");
         };
-        Add(_color);
+        AddOption(_color, "Farbe");
+        _pipette.Click += (_, _) => SelectTool(Canvas.Tool == Tool.Pipette ? _previousTool : Tool.Pipette);
+        AddOption(_pipette, "Pipette: Farbe aus dem Bild aufnehmen");
     }
 
     private void SetColor(string key, SKColor color)
     {
         _options.Colors[key] = color;
-        if (_colorStrips.TryGetValue(key, out var strip)) strip.Background = Brush(color);
         if (key == "Text") _options.TextStyle = _options.TextStyle with { Color = color };
         ShowColor(color);
         Canvas.InvalidateVisual();
     }
-
-    private static Avalonia.Media.SolidColorBrush Brush(SKColor c) => new(MediaColor.FromArgb(c.Alpha, c.Red, c.Green, c.Blue));
 
     private void ShowColor(SKColor c)
     {
@@ -525,35 +582,64 @@ public sealed class EditorWindow : Window
         await dialog.ShowDialog(this);
     }
 
-    private void Add(Control control) => _toolbar.Children.Add(control);
-
-    private void AddTool(Tool tool, string icon, string tip, params MenuItem[] options)
+    private void AddTools(string group, params (Tool Tool, string Icon, string Name, string? Tip)[] tools)
     {
-        var content = new StackPanel { Spacing = 2, Children = { Icons.Create(icon) } };
-        var strip = new Border { Height = 3, CornerRadius = new CornerRadius(1) };
-        if (EditorOptions.ColorKey(tool) is { } key)
+        _palette.Children.Add(new TextBlock { Text = group, FontSize = 11, Opacity = .7, Margin = new Thickness(2, 6, 0, 2) });
+        var grid = new UniformGrid { Columns = 2, HorizontalAlignment = HorizontalAlignment.Left };
+        foreach (var (tool, icon, name, tip) in tools)
         {
-            _colorStrips[key] = strip;
-            strip.Background = Brush(_options.Colors[key]);
+            var button = new ToggleButton { Content = Icons.Create(icon), Classes = { "tool" }, Margin = new Thickness(1) };
+            ToolTip.SetTip(button, tip ?? name);
+            Avalonia.Automation.AutomationProperties.SetName(button, name);
+            button.Click += (_, _) => SelectTool(tool);
+            _toolButtons[tool] = button;
+            _toolNames[tool] = name;
+            grid.Children.Add(button);
         }
-        content.Children.Add(strip); // empty for tools without color, so all buttons have the same height
-        var button = new ToggleButton { Content = content, Classes = { "tool" } };
-        ToolTip.SetTip(button, tip);
-        button.Click += (_, _) => SelectTool(tool);
-        _toolButtons[tool] = button;
-        Add(button);
-        if (options.Length == 0) return;
-        var more = new Button { Content = "▾", Classes = { "tool" }, FontSize = 10, VerticalAlignment = VerticalAlignment.Stretch,
-            VerticalContentAlignment = VerticalAlignment.Center, Flyout = Menu(options) };
-        ToolTip.SetTip(more, tip + ": Optionen");
-        more.Click += (_, _) => SelectTool(tool);
-        Add(more);
+        _palette.Children.Add(grid);
     }
 
-    private static DropDownButton MenuButton(string icon, string tip, params MenuItem[] items)
+    private void AddOptions(Tool tool, params Control[] controls)
     {
-        var button = new DropDownButton { Content = Icons.Create(icon), Classes = { "tool" }, Flyout = Menu(items) };
-        ToolTip.SetTip(button, tip);
+        _toolOptions[tool] = controls;
+        foreach (var control in controls) AddOption(control);
+    }
+
+    private void AddOption(Control control, string? tip = null)
+    {
+        control.VerticalAlignment = VerticalAlignment.Center;
+        control.Margin = new Thickness(0, 2, 10, 2);
+        if (tip != null) Describe(control, tip);
+        // Otherwise the arrow keys would keep changing the option instead of moving the selected object.
+        if (control is ComboBox box) box.DropDownClosed += (_, _) => Canvas.Focus();
+        _optionBar.Children.Add(control);
+    }
+
+    private static void Describe(Control control, string text)
+    {
+        ToolTip.SetTip(control, text);
+        Avalonia.Automation.AutomationProperties.SetName(control, text);
+    }
+
+    private static ComboBox Choice<T>(string tip, T selected, Action<T> changed, params (string Label, T Value)[] choices)
+    {
+        var box = new ComboBox { ItemsSource = choices.Select(c => c.Label).ToList(), SelectedIndex = Array.FindIndex(choices, c => Equals(c.Value, selected)) };
+        box.SelectionChanged += (_, _) => { if (box.SelectedIndex >= 0) changed(choices[box.SelectedIndex].Value); };
+        Describe(box, tip);
+        return box;
+    }
+
+    private static CheckBox CheckOption(string label, bool value, Action<bool> changed)
+    {
+        var box = new CheckBox { Content = label, IsChecked = value, Focusable = false };
+        box.IsCheckedChanged += (_, _) => changed(box.IsChecked == true);
+        return box;
+    }
+
+    private static Button OptionButton(string label, Action action)
+    {
+        var button = new Button { Content = label, Focusable = false };
+        button.Click += (_, _) => action();
         return button;
     }
 
@@ -565,9 +651,9 @@ public sealed class EditorWindow : Window
         return button;
     }
 
-    private static MenuFlyout Menu(IEnumerable<MenuItem> items)
+    private static MenuItem Sub(string header, params Control[] items)
     {
-        var menu = new MenuFlyout();
+        var menu = new MenuItem { Header = header };
         foreach (var item in items) menu.Items.Add(item);
         return menu;
     }

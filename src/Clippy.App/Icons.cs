@@ -17,17 +17,11 @@ public static class Icons
     private static readonly Dictionary<string, string> Outlines = new()
     {
         ["open"] = "M3 19 V5 H9 L11 7.5 H20 V10 M3 19 L6 10 H22 L19 19 Z",
-        ["append"] = "M4 3 H20 V11 H4 Z M12 14 V21 M8.5 17.5 H15.5",
         ["save"] = "M4 4 H16 L20 8 V20 H4 Z M8 4 V9 H15 V4 M7.5 20 V14 H16.5 V20",
         ["copy"] = "M9 9 H20 V21 H9 Z M5.5 15 H4 V3 H15 V5.5",
         ["undo"] = "M8 4.5 L3.5 9 L8 13.5 M3.5 9 H14.5 A5 5 0 0 1 14.5 19 H9",
         ["redo"] = "M16 4.5 L20.5 9 L16 13.5 M20.5 9 H9.5 A5 5 0 0 0 9.5 19 H15",
         ["zoom"] = "M4 10.5 A6.5 6.5 0 1 1 17 10.5 A6.5 6.5 0 1 1 4 10.5 M15.3 15.3 L21 21",
-        ["rotate"] = "M19 13 A7 7 0 1 1 16.5 7.2 M17.5 2.5 V7.5 H12.5",
-        ["frame"] = "M3 3 H17 V17 H3 Z M7 21 H21 V7",
-        ["ocr"] = "M3 8 V3 H8 M16 3 H21 V8 M21 16 V21 H16 M8 21 H3 V16 M8 10 V8 H16 V10 M12 8 V16.5 M10 16.5 H14",
-        ["resize"] = "M4 13 V20 H11 M20 11 V4 H13 M4.5 19.5 L10 14 M14 10 L19.5 4.5",
-        ["view"] = "M2 12 C6 5.5 18 5.5 22 12 C18 18.5 6 18.5 2 12 Z M9 12 A3 3 0 1 1 15 12 A3 3 0 1 1 9 12",
         ["crop"] = "M7 2 V17 H22 M2 7 H17 V22",
         ["cut"] = "M3 6.5 A2.5 2.5 0 1 1 8 6.5 A2.5 2.5 0 1 1 3 6.5 M3 17.5 A2.5 2.5 0 1 1 8 17.5 A2.5 2.5 0 1 1 3 17.5 M7.6 8 L21 17.5 M7.6 16 L21 6.5",
         ["paint"] = "M20.5 3.5 L10.5 12.5 L12.5 14.5 L20.5 3.5 M9.5 13.5 C6.5 13 6 15.5 6 17 C6 18.5 4.5 19.5 3 19.5 C6.5 21.5 12 20.5 11.8 15.8 Z",
@@ -54,7 +48,6 @@ public static class Icons
     {
         ["redact"] = "M2 8 H16 V16 H2 Z M18 8 H22 V10 H18 Z M18 14 H22 V16 H18 Z",
         ["pixelate"] = "M3 3 H9 V9 H3 Z M15 3 H21 V9 H15 Z M9 9 H15 V15 H9 Z M3 15 H9 V21 H3 Z M15 15 H21 V21 H15 Z",
-        ["lines"] = "M3 4 H21 V5 H3 Z M3 9 H21 V11.5 H3 Z M3 16 H21 V20.5 H3 Z",
         ["color"] = "M12 3.5 A8.5 8.5 0 0 1 12 20.5 Z",
         ["invert"] = "M20.5 3.5 V20.5 H3.5 Z",
     };
