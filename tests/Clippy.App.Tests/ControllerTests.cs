@@ -277,7 +277,7 @@ public sealed class ControllerTests : IDisposable
     [Fact]
     public void Uri_lists_and_keysyms()
     {
-        Assert.Equal(["/tmp/ä b.txt"], WlClipboard.ParseUriList("# x\r\nfile:///tmp/%C3%A4%20b.txt\r\nhttps://x\r\n"));
+        Assert.Equal(["/tmp/ä b.txt"], LinuxClipboard.ParseUriList("# x\r\nfile:///tmp/%C3%A4%20b.txt\r\nhttps://x\r\n"));
         if (!OperatingSystem.IsLinux()) return;
         Assert.Equal(0xe4, LinuxDesktop.KeySym('ä'));
         Assert.Equal(0x010020ac, LinuxDesktop.KeySym('€'));

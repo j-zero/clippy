@@ -40,7 +40,7 @@ internal static class Program
         var paths = AppPaths.Default();
         using var desktop = new LinuxDesktop(paths);
         if (!desktop.ConnectAsync(args).GetAwaiter().GetResult()) return 0;
-        using var clipboard = new WlClipboard();
+        using var clipboard = new LinuxClipboard();
         desktop.Activated += OnActivated;
         return Run(args, new PlatformServices(clipboard, desktop, paths, new SecretService(), Start));
 
@@ -71,7 +71,7 @@ internal static class Program
         }
     }
 
-    private static void OnActivated(string[] args) => Dispatcher.UIThread.Post(() => _app?.HandleArguments(args));
+    private static void OnActivated(string[] args) => Dispatcher.UIThread.Post(() => _app?.HandleArguments(args.Length > 0 ? args : ["--menu"])); // started again: there may be no tray icon
 
     private static int Run(string[] args, PlatformServices services) =>
         AppBuilder.Configure(() => _app = new ClippyApp(services)).UsePlatformDetect()

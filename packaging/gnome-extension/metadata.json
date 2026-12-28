@@ -1,0 +1,7 @@
+{
+  "uuid": "clippy@j-zero.de",
+  "name": "Clippy",
+  "description": "Tells Clippy which window is active, so that actions and exclusions can depend on the program.",
+  "url": "https://github.com/j-zero/clippy",
+  "shell-version": ["45", "46", "47", "48", "49", "50", "51"]
+}

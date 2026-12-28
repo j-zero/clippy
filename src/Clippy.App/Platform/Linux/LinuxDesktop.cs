@@ -5,7 +5,7 @@ using Tmds.DBus.Protocol;
 
 namespace Clippy.App.Platform.Linux;
 
-/// <summary>KDE/Wayland integration via D-Bus. Each feature is optional: if one fails, the others keep working.</summary>
+/// <summary>KDE and GNOME integration via D-Bus. Each feature is optional: if one fails, the others keep working.</summary>
 [System.Runtime.Versioning.SupportedOSPlatform("linux")]
 public sealed class LinuxDesktop : IDesktop, IPathMethodHandler, IDisposable
 {
@@ -16,19 +16,22 @@ public sealed class LinuxDesktop : IDesktop, IPathMethodHandler, IDisposable
 
     private readonly DBusConnection _bus = new(DBusAddress.Session ?? throw new InvalidOperationException("Kein D-Bus-Sitzungsbus."));
     private readonly Portal _portal;
-    private readonly string _tokenFile;
+    private readonly string _tokenFile, _trayHintFile, _picturesDir;
     private readonly SemaphoreSlim _remoteLock = new(1);
     private readonly Dictionary<uint, Action> _notificationClicks = [];
     private SourceWindow _previous = SourceWindow.Unknown;
     private DateTime _switchedAt;
     private TaskCompletionSource _hotkeyReleased = new();
     private string? _remoteSession;
+    private IDisposable? _remoteClosed;
     private bool _kwinScript;
 
     public LinuxDesktop(AppPaths paths)
     {
         _portal = new Portal(_bus);
         _tokenFile = Path.Combine(paths.ConfigDir, ".remote-desktop-token");
+        _trayHintFile = Path.Combine(paths.ConfigDir, ".tray-hint");
+        _picturesDir = paths.PicturesDir;
     }
 
     public event Action<Hotkey>? HotkeyPressed;
@@ -50,8 +53,38 @@ public sealed class LinuxDesktop : IDesktop, IPathMethodHandler, IDisposable
     public void StartIntegration()
     {
         Log.Observe(WatchNotificationsAsync(), "Benachrichtigungen");
-        Log.Observe(InstallKWinScriptAsync(), "Aktives Fenster");
+        if (IsGnome) GnomeExtension.Refresh(); // it reports to us as soon as we are running
+        else Log.Observe(InstallKWinScriptAsync(), "Aktives Fenster");
+        Log.Observe(ExplainMissingTrayAsync(), "Systembereich");
         Log.Observe(BindHotkeysOrExplainAsync(), "Globale Hotkeys");
+    }
+
+    private static bool IsGnome => (Environment.GetEnvironmentVariable("XDG_CURRENT_DESKTOP") ?? "").Split(':').Contains("GNOME", StringComparer.OrdinalIgnoreCase);
+
+    public IReadOnlyList<DesktopOption> Options => !IsGnome ? [] :
+    [
+        new("Aktives Programm erkennen",
+            "Richtet eine kleine GNOME-Erweiterung ein. Ausgeschlossene Programme und Bedingungen in Aktionen brauchen sie. Wirkt nach der nächsten Anmeldung.",
+            () => GnomeExtension.IsInstalled, GnomeExtension.SetAsync),
+    ];
+
+    /// <summary>GNOME shows no tray icons by itself. Said once, because otherwise Clippy seems not to have started.</summary>
+    private async Task ExplainMissingTrayAsync()
+    {
+        if (File.Exists(_trayHintFile)) return;
+        await Task.Delay(TimeSpan.FromSeconds(5)); // the tray may start after us when logging in
+        if (await HasOwnerAsync("org.kde.StatusNotifierWatcher")) return;
+        await NotifyAsync("Clippy läuft im Hintergrund", "Meta+Einfg oder ein weiterer Start öffnet das Schnellmenü. Dieser Desktop zeigt kein Symbol an. "
+            + "Unter GNOME bringt die Erweiterung „AppIndicator“ das Symbol zurück.");
+        await File.WriteAllTextAsync(_trayHintFile, "");
+    }
+
+    private Task<bool> HasOwnerAsync(string name)
+    {
+        using var w = _bus.GetMessageWriter();
+        w.WriteMethodCallHeader("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "NameHasOwner", "s", MessageFlags.None);
+        w.WriteString(name);
+        return _bus.CallMethodAsync(w.CreateMessage(), static (Message m, object? _) => m.GetBodyReader().ReadBool());
     }
 
     // --- Calls we receive ---
@@ -98,8 +131,10 @@ public sealed class LinuxDesktop : IDesktop, IPathMethodHandler, IDisposable
     /// Screenshot tools often close their window before the image arrives, or never have one.
     /// So a window that just lost focus and a running Spectacle count as source, too.
     /// </summary>
-    private SourceProcesses ClipboardSource()
+    private SourceProcesses ClipboardSource(ClipboardSnapshot s)
     {
+        if (IsGnome && s.Content.HasFlag(ClipboardContent.Image) && GnomeSavedScreenshot())
+            return new SourceProcesses(LinuxScreenshotRule.GnomeShell, ActiveWindow.ProcessName);
         var owner = DateTime.UtcNow - _switchedAt < RecentWindow ? _previous.ProcessName : null;
         if (System.Diagnostics.Process.GetProcessesByName("spectacle") is { Length: > 0 } running)
         {
@@ -109,7 +144,20 @@ public sealed class LinuxDesktop : IDesktop, IPathMethodHandler, IDisposable
         return new SourceProcesses(owner, ActiveWindow.ProcessName);
     }
 
-    public ClipboardChange Describe(ClipboardSnapshot s) => new(s.Content, s.IsOwn, ClipboardSource());
+    public ClipboardChange Describe(ClipboardSnapshot s) => new(s.Content, s.IsOwn, ClipboardSource(s));
+
+    /// <summary>GNOME copies a screenshot and saves it at the same time, in a subfolder of the pictures whose name depends on the language.</summary>
+    private bool GnomeSavedScreenshot()
+    {
+        try
+        {
+            var since = DateTime.UtcNow - RecentWindow;
+            return Directory.GetParent(_picturesDir) is { Exists: true } pictures && pictures.EnumerateDirectories()
+                .Where(d => d.FullName != _picturesDir && d.LastWriteTimeUtc > since)
+                .Any(d => d.EnumerateFiles("*.png").Any(f => f.LastWriteTimeUtc > since));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
+    }
 
     public IScreenshotRule ScreenshotRule(Settings settings) => new LinuxScreenshotRule(settings.GetStrings("ScreenshotEnableProcess"));
 
@@ -223,24 +271,22 @@ public sealed class LinuxDesktop : IDesktop, IPathMethodHandler, IDisposable
 
     private const int ShiftKey = 0xffe1, ControlKey = 0xffe3, InsertKey = 0xff63;
 
-    public async Task PasteAsync(bool shiftInsert)
+    public Task PasteAsync(bool shiftInsert) => WithKeyboardAsync(async session =>
     {
-        var session = await RemoteSessionAsync();
         var (modifier, key) = shiftInsert ? (ShiftKey, InsertKey) : (ControlKey, 'v');
         await KeyAsync(session, modifier, true);
         try { await PressAsync(session, key); }
         finally { await KeyAsync(session, modifier, false); }
-    }
+    });
 
-    public async Task TypeAsync(string text)
+    public Task TypeAsync(string text) => WithKeyboardAsync(async session =>
     {
-        var session = await RemoteSessionAsync();
         foreach (var rune in text.ReplaceLineEndings("\n").EnumerateRunes())
         {
             await PressAsync(session, KeySym(rune.Value));
             await Task.Delay(4); // some programs drop keys that arrive too quickly
         }
-    }
+    });
 
     /// <summary>X11 keysym of a character: Latin-1 maps directly, everything else through the Unicode range.</summary>
     internal static int KeySym(int codePoint) => codePoint switch
@@ -266,27 +312,46 @@ public sealed class LinuxDesktop : IDesktop, IPathMethodHandler, IDisposable
             w.WriteUInt32(down ? 1u : 0u);
         });
 
-    /// <summary>Asks for permission on first use. The portal hands out a token so it only asks once.</summary>
-    private async Task<string> RemoteSessionAsync()
+    private async Task WithKeyboardAsync(Func<string, Task> use)
     {
         await _remoteLock.WaitAsync();
         try
         {
-            if (_remoteSession != null) return _remoteSession;
-            var session = await _portal.CreateSessionAsync(Remote);
-            var options = new Dictionary<string, VariantValue> { ["types"] = 1u, ["persist_mode"] = 2u };
-            if (File.Exists(_tokenFile)) options["restore_token"] = await File.ReadAllTextAsync(_tokenFile);
-            await _portal.RequestAsync(Remote, "SelectDevices", "oa{sv}",
-                (ref w, o) => { w.WriteObjectPath(session); w.WriteDictionary(o); }, options);
-            var result = await _portal.RequestAsync(Remote, "Start", "osa{sv}",
-                (ref w, o) => { w.WriteObjectPath(session); w.WriteString(""); w.WriteDictionary(o); });
-            if (result.TryGetValue("restore_token", out var token)) SaveToken(token.GetString());
-            await _bus.AddMatchAsync(
-                new MatchRule { Type = MessageType.Signal, Interface = "org.freedesktop.portal.Session", Member = "Closed", Path = session },
-                (Notification _) => _remoteSession = null, emitOnCapturedContext: false, ObserverFlags.None);
-            return _remoteSession = session;
+            _remoteSession ??= await StartRemoteSessionAsync();
+            await use(_remoteSession);
         }
-        finally { _remoteLock.Release(); }
+        finally
+        {
+            // GNOME shows a warning in the top bar as long as a session is open. Opening it again takes only a moment.
+            if (IsGnome && _remoteSession is { } session) await EndRemoteSessionAsync(session);
+            _remoteLock.Release();
+        }
+    }
+
+    private async Task EndRemoteSessionAsync(string session)
+    {
+        _remoteSession = null;
+        _remoteClosed?.Dispose();
+        await Task.Delay(100); // the last keys may still be on their way
+        try { await _portal.CallAsync("org.freedesktop.portal.Session", "Close", "", (ref _) => { }, path: session); }
+        catch (DBusErrorReplyException e) { Log.Write("Eingabesitzung: " + e.Message); } // closed by the user in the meantime
+    }
+
+    /// <summary>Asks for permission on first use. The portal hands out a token so it only asks once.</summary>
+    private async Task<string> StartRemoteSessionAsync()
+    {
+        var session = await _portal.CreateSessionAsync(Remote);
+        var options = new Dictionary<string, VariantValue> { ["types"] = 1u, ["persist_mode"] = 2u };
+        if (File.Exists(_tokenFile)) options["restore_token"] = await File.ReadAllTextAsync(_tokenFile);
+        await _portal.RequestAsync(Remote, "SelectDevices", "oa{sv}",
+            (ref w, o) => { w.WriteObjectPath(session); w.WriteDictionary(o); }, options);
+        var result = await _portal.RequestAsync(Remote, "Start", "osa{sv}",
+            (ref w, o) => { w.WriteObjectPath(session); w.WriteString(""); w.WriteDictionary(o); });
+        if (result.TryGetValue("restore_token", out var token)) SaveToken(token.GetString());
+        _remoteClosed = await _bus.AddMatchAsync(
+            new MatchRule { Type = MessageType.Signal, Interface = "org.freedesktop.portal.Session", Member = "Closed", Path = session },
+            (Notification _) => _remoteSession = null, emitOnCapturedContext: false, ObserverFlags.None);
+        return session;
     }
 
     private void SaveToken(string token)
@@ -299,6 +364,9 @@ public sealed class LinuxDesktop : IDesktop, IPathMethodHandler, IDisposable
     }
 
     // --- Notifications ---
+
+    /// <summary>The body of a notification is markup. Not HtmlEncode: it also encodes umlauts, which GNOME then shows as codes.</summary>
+    internal static string EscapeMarkup(string text) => text.Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;");
 
     private const string Notifications = "org.freedesktop.Notifications", NotificationsPath = "/org/freedesktop/Notifications";
 
@@ -315,7 +383,7 @@ public sealed class LinuxDesktop : IDesktop, IPathMethodHandler, IDisposable
             w.WriteUInt32(0);
             w.WriteString("edit-paste");
             w.WriteString(title);
-            w.WriteString(System.Net.WebUtility.HtmlEncode(text)); // the body is markup
+            w.WriteString(EscapeMarkup(text));
             w.WriteArray(onClick == null ? [] : new[] { "default", "Öffnen" });
             w.WriteDictionary(new Dictionary<string, VariantValue> { ["desktop-entry"] = AppId });
             w.WriteInt32(-1);

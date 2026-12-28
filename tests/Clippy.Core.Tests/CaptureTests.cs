@@ -70,6 +70,8 @@ public class CaptureTests
         var classifier = new ChangeClassifier(new LinuxScreenshotRule(["krdc"]), _clock);
         Assert.Equal(ChangeKind.Other, classifier.Classify(new(ClipboardContent.Image, false, new(null, "firefox"))));
         Assert.Equal(ChangeKind.Screenshot, classifier.Classify(new(ClipboardContent.Image, false, new(null, "org.kde.spectacle"))));
+        _clock.Now += TimeSpan.FromMinutes(1); // not a repetition
+        Assert.Equal(ChangeKind.Screenshot, classifier.Classify(new(ClipboardContent.Image, false, new(LinuxScreenshotRule.GnomeShell, "firefox"))));
     }
 
     [Theory]

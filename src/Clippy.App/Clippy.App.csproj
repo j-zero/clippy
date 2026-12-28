@@ -18,6 +18,7 @@
     <!-- Must match the version Avalonia.FreeDesktop uses. -->
     <PackageReference Include="Tmds.DBus.Protocol" Version="0.94.1" />
     <ProjectReference Include="../Clippy.Core/Clippy.Core.csproj" />
+    <EmbeddedResource Include="../../packaging/gnome-extension/*" LogicalName="gnome/%(Filename)%(Extension)" />
     <EmbeddedResource Include="../../packaging/org.clippy.App.png" LogicalName="logo.png" />
     <!-- Verifies the signature of updates. Without it the program does not look for updates. -->
     <EmbeddedResource Include="../../packaging/update-key.pem" LogicalName="update-key.pem" Condition="Exists('../../packaging/update-key.pem')" />

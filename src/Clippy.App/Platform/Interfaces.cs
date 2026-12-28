@@ -44,4 +44,8 @@ public interface IDesktop
     /// <summary>Presses Shift+Insert or Ctrl+V in the active window.</summary>
     Task PasteAsync(bool shiftInsert);
     Task TypeAsync(string text);
+    /// <summary>Settings that only exist on this desktop.</summary>
+    IReadOnlyList<DesktopOption> Options => [];
 }
+
+public sealed record DesktopOption(string Name, string Explanation, Func<bool> IsOn, Func<bool, Task> SetAsync);

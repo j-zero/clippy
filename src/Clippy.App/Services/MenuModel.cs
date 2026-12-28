@@ -52,6 +52,8 @@ public sealed class MenuModel(ClippyController controller, IMenuWindows windows,
         .Select(s => new MenuEntry(s.Name, () => controller.TransformAsync(_ => s.Result), Pastes: true,
             Preview: controller.Current.IsSecret ? null : s.Result)).ToList();
 
+    private MenuEntry AllSettings => Window("Alle Einstellungen…", windows.OpenSettings);
+
     private IReadOnlyList<MenuEntry> TextEntries(TextGroup? group = null) => TextFunctions.All.Where(f => group == null || f.Group == group)
         .Select(f => new MenuEntry(f.Name, () => controller.TransformAsync(f.Run), Enabled: Has(ClipboardContent.Text), Pastes: true)).ToList();
 
@@ -87,6 +89,21 @@ public sealed class MenuModel(ClippyController controller, IMenuWindows windows,
         new("Bilddatei als Bild kopieren", controller.FileToImageAsync, Enabled: Has(ClipboardContent.Files), Pastes: true),
     ];
 
+    private IReadOnlyList<MenuEntry> ImageEntries =>
+    [
+        new("Bild speichern", controller.SaveImageAsync, Enabled: Has(ClipboardContent.Image)),
+        new("Bild speichern und Datei kopieren", controller.SaveImageAndCopyFileAsync, Enabled: Has(ClipboardContent.Image)),
+        new("Für Web verkleinern", () => controller.ShrinkImageAsync(), Enabled: Has(ClipboardContent.Image)),
+        new(controller.Uploader.Destination is { } target ? $"Hochladen ({target})" : "Hochladen (nicht eingerichtet)",
+            controller.UploadImageAsync, Enabled: Has(ClipboardContent.Image) && controller.Uploader.Destination != null),
+        new("Per E-Mail versenden…", async () => { if (await controller.SaveImageAsync() is { } f) Shell.SendByMail(f); }, Enabled: Has(ClipboardContent.Image) && Shell.CanSendMail),
+        new("In externem Programm öffnen…", async () =>
+        {
+            if (await controller.SaveImageAsync() is { } f) Shell.OpenWith(controller.Settings.GetString("ExternalSoftwarePath"), f);
+        }, Enabled: Has(ClipboardContent.Image)),
+        Window("Bilddatei öffnen…", windows.OpenImageFile),
+    ];
+
     /// <summary>Everything that can be searched in the quick menu, most likely wanted first.</summary>
     public IReadOnlyList<MenuEntry> QuickMenu()
     {
@@ -97,6 +114,10 @@ public sealed class MenuModel(ClippyController controller, IMenuWindows windows,
         AddGroup("Angepinnt", PinnedEntries);
         AddGroup("Verlauf", HistoryEntries);
         AddGroup("Datei", FileEntries);
+        // Everything else from the tray menu, because not every desktop shows a tray icon.
+        all.AddRange(TrayMenu().Where(e => e.Children == null && all.All(a => a.Header != e.Header)));
+        AddGroup("Bild", ImageEntries);
+        all.Add(AllSettings);
         return all.Where(e => e is { IsSeparator: false, Enabled: true }).ToList();
 
         void AddGroup(string group, IEnumerable<MenuEntry> entries) =>
@@ -105,7 +126,6 @@ public sealed class MenuModel(ClippyController controller, IMenuWindows windows,
 
     public IReadOnlyList<MenuEntry> TrayMenu()
     {
-        var image = Has(ClipboardContent.Image);
         var suggestions = Suggestions;
         return
         [
@@ -134,20 +154,7 @@ public sealed class MenuModel(ClippyController controller, IMenuWindows windows,
             new("Bild bearbeiten…", () => controller.EditImageAsync()),
             ImageText,
             ReadQrCode,
-            new("Bildfunktionen", Children:
-            [
-                new("Bild speichern", controller.SaveImageAsync, Enabled: image),
-                new("Bild speichern und Datei kopieren", controller.SaveImageAndCopyFileAsync, Enabled: image),
-                new("Für Web verkleinern", () => controller.ShrinkImageAsync(), Enabled: image),
-                new(controller.Uploader.Destination is { } target ? $"Hochladen ({target})" : "Hochladen (nicht eingerichtet)",
-                    controller.UploadImageAsync, Enabled: image && controller.Uploader.Destination != null),
-                new("Per E-Mail versenden…", async () => { if (await controller.SaveImageAsync() is { } f) Shell.SendByMail(f); }, Enabled: image && Shell.CanSendMail),
-                new("In externem Programm öffnen…", async () =>
-                {
-                    if (await controller.SaveImageAsync() is { } f) Shell.OpenWith(controller.Settings.GetString("ExternalSoftwarePath"), f);
-                }, Enabled: image),
-                Window("Bilddatei öffnen…", windows.OpenImageFile),
-            ]),
+            new("Bildfunktionen", Children: ImageEntries),
             Window("Screenshotübersicht…", windows.OpenThumbnails),
             Window("Anleitung erstellen…", windows.OpenGuide),
             Window("Screenshotordner öffnen", () => Shell.Open(picturesDir)),
@@ -162,7 +169,7 @@ public sealed class MenuModel(ClippyController controller, IMenuWindows windows,
 
     private IReadOnlyList<MenuEntry> SettingsEntries() =>
     [
-        Window("Alle Einstellungen…", windows.OpenSettings),
+        AllSettings,
         MenuEntry.Separator,
         Toggle("Aktionen ausführen", "EnableActions"),
         Toggle("Verlauf führen", "EnableHistory"),

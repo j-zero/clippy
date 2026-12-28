@@ -32,6 +32,7 @@ public sealed class SettingsWindow : Window
             ItemsSource = new[]
             {
                 Page("Allgemein",
+                [
                     Switch("Autostart", "Bei der Anmeldung starten", () => Autostart.IsEnabled, on => { Autostart.Set(on); controller.NotifyStateChanged(); return Task.CompletedTask; }),
                     Check("CheckForUpdates", "Täglich nach Updates suchen", enabled: canUpdate),
                     Labeled("Design", ThemeChoice(applyTheme)),
@@ -41,7 +42,9 @@ public sealed class SettingsWindow : Window
                     Check("AlternativeInsertKeys", "Mit Umschalt+Einfg statt Strg+V einfügen"),
                     Heading("Regeln und Dateien"),
                     Check("EnableActions", "Aktionen ausführen"),
-                    Button("Konfigurationsordner öffnen", openFolder)),
+                    Button("Konfigurationsordner öffnen", openFolder),
+                    .. desktop.Options.SelectMany(o => new Control[] { Heading("Dieser Desktop"), Switch(o.Name, o.Name, o.IsOn, o.SetAsync), Hint(o.Explanation) }),
+                ]),
                 Page("Verlauf",
                     Check("EnableHistory", "Verlauf führen"),
                     Labeled("Einträge", Number("MaxHistoryEntries", 1, 200)),

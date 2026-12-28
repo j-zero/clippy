@@ -3,11 +3,11 @@
 # Clippy
 
 Werkzeug für die Zwischenablage: Text umwandeln, Screenshots bearbeiten, Vorlagen und Makros einfügen.
-Läuft im Systemabschnitt der Kontrollleiste. Entwickelt für Linux mit KDE Plasma 6 unter Wayland.
+Läuft im Systemabschnitt der Kontrollleiste. Für Linux mit KDE Plasma 6 oder GNOME unter Wayland und für Windows.
 
 ## Installation
 
-Benötigt das .NET-11-SDK und `wl-clipboard`, für die Texterkennung außerdem `tesseract`.
+Benötigt das .NET-11-SDK und `wl-clipboard` (unter GNOME stattdessen `xclip`), für die Texterkennung außerdem `tesseract`.
 Sprachdaten für Deutsch und Englisch liegen bei (`third_party/tessdata`), weitere stellt man nach der
 Installation mit `OcrLanguages` ein, z. B. `"deu+fra"`.
 
@@ -15,8 +15,16 @@ Installation mit `OcrLanguages` ein, z. B. `"deu+fra"`.
 
 Unter Windows installiert das Setup Clippy samt Tesseract für den angemeldeten Benutzer, ohne Administratorrechte.
 
-Beim ersten Start fragt KDE nach den globalen Kurzbefehlen, beim ersten automatischen Einfügen nach der
+Beim ersten Start fragt der Desktop nach den globalen Kurzbefehlen, beim ersten automatischen Einfügen nach der
 Erlaubnis, Tastendrücke zu senden.
+
+Besonderheiten unter GNOME (getestet mit Version 51):
+
+- Ein Symbol in der Leiste gibt es nur mit der Erweiterung „AppIndicator“. Ohne sie öffnet Meta+Einfg oder ein weiterer
+  Start von Clippy das Schnellmenü, das alle Funktionen enthält.
+- Welches Programm gerade aktiv ist, verrät GNOME nur einer Erweiterung. Clippy bringt sie mit, einzuschalten unter
+  „Alle Einstellungen… → Allgemein → Aktives Programm erkennen“. Nötig für ausgeschlossene Programme und Bedingungen in Aktionen.
+- Die Zwischenablage liest Clippy über XWayland, weil GNOME sie Hintergrundprogrammen unter Wayland nicht zeigt.
 
 | Kurzbefehl | Funktion |
 |---|---|
@@ -79,11 +87,6 @@ sich das unter „Einstellungen“. Bei Installation über einen Paketmanager gi
 
 ## Geplant
 
-- **GNOME**: Kern, Editor und Portale sollten weitgehend laufen, diese KDE-Teile brauchen einen Ersatz:
-  - Aktives Fenster: kommt bisher aus einem KWin-Skript, GNOME bräuchte eine Shell-Erweiterung
-  - Überwachung der Zwischenablage: `wl-paste --watch` setzt das Data-Control-Protokoll voraus, Unterstützung in Mutter prüfen
-  - Symbol im Systembereich: GNOME zeigt es nur mit der Erweiterung „AppIndicator“
-  - Screenshots des GNOME-Werkzeugs erkennen
 - **Aufnahme**: Bereich direkt aufnehmen, mit Verzögerung für Menüs, scrollende Fenster zusammensetzen
 - **Technik**: Pakete für AUR und Flatpak
 

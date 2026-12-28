@@ -6,7 +6,9 @@ here=$(cd "$(dirname "$0")" && pwd)
 prefix=${PREFIX:-$HOME/.local}
 lib=$prefix/lib/clippy
 
-command -v wl-paste >/dev/null || echo "Hinweis: Bitte das Paket wl-clipboard installieren." >&2
+# GNOME does not let background programs access the Wayland clipboard, there Clippy goes through X11.
+case ":${XDG_CURRENT_DESKTOP:-}:" in *:GNOME:*) tool=xclip package=xclip ;; *) tool=wl-paste package=wl-clipboard ;; esac
+command -v "$tool" >/dev/null || echo "Hinweis: Bitte das Paket $package installieren." >&2
 mkdir -p "$prefix/lib" "$prefix/bin" "$prefix/share/applications"
 rm -rf "$lib.new"
 if [ -d "$here/app" ]; then cp -R "$here/app" "$lib.new"
