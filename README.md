@@ -31,7 +31,7 @@ Erlaubnis, Tastendrücke zu senden.
 
 Alles liegt in `~/.config/clippy` und wird nach dem Speichern automatisch neu geladen. Beispiele stehen in `examples/`.
 
-- `Clippy.settings`: Einstellungen, die meisten auch über das Menü
+- `Clippy.settings`: Einstellungen, besser im Fenster unter „Einstellungen → Alle Einstellungen…“ zu ändern
 - `*.actions`: laufen automatisch, wenn Programm, Fenstertitel und Inhalt passen.
   Das Debugfenster zeigt die Werte für `ProcessName` und `WindowTitle` an.
 - `*.macros`: Umwandlungen zum Aufrufen aus dem Menü
@@ -52,7 +52,7 @@ SQL- oder JSON-Liste. Gesammeltes bleibt beim Schließen des Fensters erhalten, 
 
 ### Hochladen
 
-In `Clippy.settings` entweder ein SFTP-Ziel oder ein eigenes Skript eintragen:
+In den Einstellungen unter „Hochladen“ entweder ein SFTP-Ziel oder ein eigenes Skript eintragen. In `Clippy.settings` heißt das:
 
     "UploadTarget": "benutzer@server:/var/www/bilder",
     "UploadUrl": "https://example.org/bilder"
@@ -63,7 +63,9 @@ SFTP nutzt das Programm `sftp` des Systems mit den Schlüsseln und Servern aus `
 Das Skript bekommt den Dateinamen als Argument, die letzte Zeile seiner Ausgabe ist der Link für die Zwischenablage.
 
 Screenshots werden in `Bilder/Clippy` gespeichert. Als vertraulich markierte Inhalte aus Passwortmanagern
-kommen weder in den Verlauf noch werden sie verarbeitet.
+kommen weder in den Verlauf noch werden sie verarbeitet. Dasselbe gilt für alles aus den Programmen, die in den
+Einstellungen unter „Verlauf“ eingetragen sind. Unter Wayland zählt dafür das aktive Fenster. Eindeutige Zugangsdaten
+wie API-Schlüssel, private Schlüssel und Tokens lässt der Verlauf ebenfalls weg, erkennt aber nur bekannte Formate.
 
 Der Verlauf liegt nur im Arbeitsspeicher, bis „Verlauf verschlüsselt speichern“ eingeschaltet wird. Der Schlüssel liegt
 dann in der KDE-Brieftasche (über `secret-tool` aus libsecret) oder unter Windows im Benutzerkonto. Beim Ausschalten werden

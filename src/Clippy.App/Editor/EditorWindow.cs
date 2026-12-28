@@ -91,14 +91,14 @@ public sealed class EditorWindow : Window
 
     public void LoadSettings()
     {
-        _options.CutLines = _settings.GetBool("DrawCutLines", true);
-        _options.Scissors = _settings.GetBool("DrawScissors", true);
-        _options.PixelSize = _settings.GetInt("PixelateSize", 8);
-        _options.BlurRadius = _settings.GetInt("BlurRadius", 6);
+        _options.CutLines = _settings.GetBool("DrawCutLines");
+        _options.Scissors = _settings.GetBool("DrawScissors");
+        _options.PixelSize = _settings.GetInt("PixelateSize");
+        _options.BlurRadius = _settings.GetInt("BlurRadius");
         _autoCopy = _settings.GetBool("AutoCopyToClipboard");
-        Canvas.ShowMagnifier = _settings.GetBool("ShowMagnifier", true);
-        Canvas.MagnifierPixels = Math.Clamp(_settings.GetInt("MagnifierSize", 32), 4, 128);
-        Canvas.MagnifierZoom = Math.Clamp(_settings.GetInt("MagnifierPixelSize", 4), 1, 32);
+        Canvas.ShowMagnifier = _settings.GetBool("ShowMagnifier");
+        Canvas.MagnifierPixels = Math.Clamp(_settings.GetInt("MagnifierSize"), 4, 128);
+        Canvas.MagnifierZoom = Math.Clamp(_settings.GetInt("MagnifierPixelSize"), 1, 32);
         try { _options.LoadColors(_paths.ConfigFile("Clippy.colors")); }
         catch (Exception e) when (e is FormatException or IOException) { _ = ShowError("Clippy.colors ist ungültig: " + e.Message); }
         _options.TextStyle = _options.TextStyle with { Color = _options.Colors["Text"], OutlineColor = _options.Colors["TextOutline"] };
@@ -234,7 +234,7 @@ public sealed class EditorWindow : Window
             Radio("mode", "Bilinear", false, () => _resizeMode = ResizeMode.Bilinear),
             Radio("mode", "Nearest Neighbour", false, () => _resizeMode = ResizeMode.NearestNeighbour),
             Item("Seitenverhältnis anpassen", () => Apply(b =>
-                ImageOps.LimitAspectRatio(b, _settings.GetDouble("AutoGrowOnSmallAspectRatioValue", 19.5))))]));
+                ImageOps.LimitAspectRatio(b, _settings.GetDouble("AutoGrowOnSmallAspectRatioValue"))))]));
         Add(new Separator { Width = 12, Opacity = 0 });
 
         AddTool(Tool.Select, "select", "Objekte auswählen, verschieben und ändern (V). Doppelklick bearbeitet Text, Entf löscht");

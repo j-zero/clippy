@@ -4,6 +4,7 @@ using Clippy.Core.Automation;
 using Clippy.Core.Capture;
 using Clippy.Core.Config;
 using Clippy.Core.Imaging;
+using Clippy.Core.Recognition;
 using Clippy.Core.Text;
 using SkiaSharp;
 
@@ -52,13 +53,14 @@ public sealed class ClippyController : IDisposable
         _clock = clock ?? TimeProvider.System;
         _saveTimer = _clock.CreateTimer(_ => SaveHistory(), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
         _variables = new VariableExpander(_clock, ui.PickDateTimeAsync);
-        _history = new History<HistoryEntry>(Math.Clamp(settings.GetInt("MaxHistoryEntries", 20), 1, 200),
+        _history = new History<HistoryEntry>(MaxHistoryEntries,
             EqualityComparer<HistoryEntry>.Create((a, b) => a!.SameAs(b!), e => e.Text?.GetHashCode() ?? 0));
         ReloadAll();
         clipboard.Changed += () => Log.Observe(OnChangedAsync(), "Zwischenablage");
     }
 
     public Settings Settings { get; }
+    private int MaxHistoryEntries => Math.Clamp(Settings.GetInt("MaxHistoryEntries"), 1, 200);
     public Uploader Uploader { get; }
     public IReadOnlyList<Macro> Macros { get; private set; } = [];
     public IReadOnlyList<Template> Templates { get; private set; } = [];
@@ -79,6 +81,9 @@ public sealed class ClippyController : IDisposable
         Macros = RuleLoader.LoadMacros(_paths, Log.Write);
         Templates = Template.Load(_paths, Log.Write);
         _classifier = new(_desktop.ScreenshotRule(Settings), _clock);
+        bool shortened;
+        lock (_history) shortened = _history.Resize(MaxHistoryEntries);
+        if (shortened) SaveHistorySoon();
         StateChanged?.Invoke();
     }
 
@@ -87,14 +92,17 @@ public sealed class ClippyController : IDisposable
         await _busy.WaitAsync();
         try
         {
-            var snapshot = Current = await _clipboard.ReadAsync();
+            var snapshot = await _clipboard.ReadAsync();
+            var change = _desktop.Describe(snapshot);
+            if (change.Source.Any(Settings.GetStrings("ExcludedPrograms"))) snapshot = snapshot with { IsSecret = true };
+            Current = snapshot;
             // Content that was there before we started is only displayed, not processed.
             if (_first) { _first = false; return; }
-            var kind = _classifier.Classify(_desktop.Describe(snapshot));
+            var kind = _classifier.Classify(change);
             Log.Write($"Zwischenablage: {snapshot.Content}, erkannt als {kind}{(snapshot.IsSecret ? ", vertraulich" : "")}");
             RestartClearTimer(snapshot);
             if (snapshot.IsSecret || kind == ChangeKind.RepeatedScreenshot) return;
-            if (Settings.GetBool("EnableHistory", true)) await RememberAsync(snapshot);
+            if (Settings.GetBool("EnableHistory")) await RememberAsync(snapshot);
             if (kind == ChangeKind.Screenshot) await RespondToScreenshotAsync();
             else if (kind == ChangeKind.Text) await RunActionsAsync(snapshot.Text ?? "");
         }
@@ -121,7 +129,7 @@ public sealed class ClippyController : IDisposable
     private async Task RunActionsAsync(string text)
     {
         var result = text;
-        if (Settings.GetBool("EnableActions", true) && _actions.FirstOrDefault(a => a.Matches(text, _desktop.ActiveWindow)) is { } action)
+        if (Settings.GetBool("EnableActions") && _actions.FirstOrDefault(a => a.Matches(text, _desktop.ActiveWindow)) is { } action)
         {
             Log.Write($"Aktion \"{action.Name}\"");
             var output = await action.Pipeline.RunAsync(text, _variables);
@@ -149,6 +157,11 @@ public sealed class ClippyController : IDisposable
 
     private async Task RememberAsync(ClipboardSnapshot s)
     {
+        if (s.Text != null && Settings.GetBool("SkipSecrets") && AccessKeys.IsIn(s.Text))
+        {
+            Log.Write("Nicht in den Verlauf aufgenommen: enthält Zugangsdaten.");
+            return;
+        }
         HistoryEntry? entry = null;
         if (s.Text is { Length: > 0 } text)
         {
@@ -231,7 +244,7 @@ public sealed class ClippyController : IDisposable
         _clearTimer?.Dispose();
         _clearTimer = null;
         if (!Settings.GetBool("SecurityTimerEnabled") || s.IsOwn || s.Content == ClipboardContent.None) return;
-        var delay = TimeSpan.FromSeconds(Math.Max(1, Settings.GetInt("SecurityTimerValue", 15)));
+        var delay = TimeSpan.FromSeconds(Math.Max(1, Settings.GetInt("SecurityTimerValue")));
         _clearTimer = _clock.CreateTimer(_ => Log.Observe(_clipboard.ClearAsync(), "Leeren"), null, delay, Timeout.InfiniteTimeSpan);
     }
 
@@ -274,7 +287,7 @@ public sealed class ClippyController : IDisposable
 
     public Task RestoreAsync() => _restore?.Invoke() ?? Task.CompletedTask;
 
-    public Task PasteAsync() => _desktop.PasteAsync(Settings.GetBool("AlternativeInsertKeys", true));
+    public Task PasteAsync() => _desktop.PasteAsync(Settings.GetBool("AlternativeInsertKeys"));
 
     public async Task MagicPasteAsync()
     {

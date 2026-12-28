@@ -4,6 +4,17 @@ namespace Clippy.Core.Config;
 
 public sealed class Settings(string path)
 {
+    /// <summary>What applies if the file says nothing. Everything not listed is off, 0 or empty.</summary>
+    private static readonly Dictionary<string, object?> Defaults = new()
+    {
+        ["EnableActions"] = true, ["EnableHistory"] = true, ["MaxHistoryEntries"] = 20, ["SkipSecrets"] = true, ["SecurityTimerValue"] = 15,
+        ["NotifyScreenshot"] = true, ["MinimizedScreenshotTimer"] = 15,
+        ["ShowContentIcon"] = true, ["InstantInsert"] = true, ["AlternativeInsertKeys"] = true, ["CheckForUpdates"] = true,
+        ["DrawCutLines"] = true, ["DrawScissors"] = true, ["PixelateSize"] = 8, ["BlurRadius"] = 6, ["AutoGrowOnSmallAspectRatioValue"] = 19.5,
+        ["ShowMagnifier"] = true, ["MagnifierSize"] = 32, ["MagnifierPixelSize"] = 4, ["OcrLanguages"] = "deu+eng",
+        ["TextEditorWrap"] = true, ["TextEditorLineNumbers"] = true,
+    };
+
     private readonly Lock _lock = new();
     private Dictionary<string, object?> _values = [];
 
@@ -25,24 +36,26 @@ public sealed class Settings(string path)
         }
     }
 
-    public bool GetBool(string key, bool fallback = false) => Get(key) switch
+    // Values of the wrong type count as missing.
+    public bool GetBool(string key) => AsBool(Get(key)) ?? AsBool(Defaults.GetValueOrDefault(key)) ?? false;
+    public double GetDouble(string key) => AsDouble(Get(key)) ?? AsDouble(Defaults.GetValueOrDefault(key)) ?? 0;
+    public int GetInt(string key) => (int)Math.Clamp(Math.Round(GetDouble(key)), int.MinValue, int.MaxValue);
+    public string? GetString(string key) => (Get(key) ?? Defaults.GetValueOrDefault(key))?.ToString();
+
+    private static bool? AsBool(object? value) => value switch
     {
         bool b => b,
         string s when bool.TryParse(s, out var b) => b,
-        _ => fallback,
+        _ => null,
     };
 
-    public double GetDouble(string key, double fallback = 0) => Get(key) switch
+    private static double? AsDouble(object? value) => value switch
     {
-        string s => double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out var d) ? d : fallback,
-        bool or null => fallback,
+        string s => double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out var d) ? d : null,
+        bool or null => null,
         IConvertible n => n.ToDouble(CultureInfo.InvariantCulture),
-        _ => fallback,
+        _ => null,
     };
-
-    public int GetInt(string key, int fallback = 0) => (int)Math.Round(GetDouble(key, fallback));
-
-    public string? GetString(string key, string? fallback = null) => Get(key)?.ToString() ?? fallback;
 
     public IReadOnlyList<string> GetStrings(string key) =>
         Get(key) is IEnumerable<object?> list ? list.OfType<string>().ToList() : [];

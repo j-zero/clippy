@@ -12,7 +12,7 @@ public interface ITextRecognizer
 }
 
 /// <summary>Text recognition with the locally installed Tesseract program. Images never leave the computer.</summary>
-/// <param name="languages">For example "deu+eng", which is also the default. Languages we do not ship must be installed.</param>
+/// <param name="languages">For example "deu+eng". Languages we do not ship must be installed.</param>
 public sealed class Tesseract(Func<string?> languages) : ITextRecognizer
 {
     /// <summary>The Windows setup brings the program along, on Linux it comes from the package manager.</summary>

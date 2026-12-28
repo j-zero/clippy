@@ -36,8 +36,8 @@ public sealed class TextEditorWindow : Window
         Search = new SearchBar(Editor);
 
         ToggleButton wrap = null!, numbers = null!;
-        wrap = Toggle(Icons.Create("wrap"), "Lange Zeilen umbrechen", () => Apply("TextEditorWrap", wrap), settings.GetBool("TextEditorWrap", true));
-        numbers = Toggle(Icons.Create("numbers"), "Zeilennummern", () => Apply("TextEditorLineNumbers", numbers), settings.GetBool("TextEditorLineNumbers", true));
+        wrap = Toggle(Icons.Create("wrap"), "Lange Zeilen umbrechen", () => Apply("TextEditorWrap", wrap), settings.GetBool("TextEditorWrap"));
+        numbers = Toggle(Icons.Create("numbers"), "Zeilennummern", () => Apply("TextEditorLineNumbers", numbers), settings.GetBool("TextEditorLineNumbers"));
         (Editor.WordWrap, Editor.ShowLineNumbers) = (On(wrap), On(numbers));
 
         var copy = Button("Kopieren", () => Guard(CopyAsync), "Alles in die Zwischenablage (Strg+Enter: und schließen)");

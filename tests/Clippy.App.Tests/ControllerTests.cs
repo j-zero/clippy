@@ -190,6 +190,36 @@ public sealed class ControllerTests : IDisposable
     }
 
     [Fact]
+    public async Task Excluded_programs_and_access_keys_leave_no_traces()
+    {
+        using var c = await Start("""{"ExcludedPrograms": ["Kate.exe"]}""");
+        var copied = new List<string>();
+        c.TextCopied += copied.Add;
+        _desktop.ActiveWindow = new SourceWindow("kate", null, null);
+        await Copy(c, Text("geheim "));
+        Assert.Equal("geheim ", _clip.Now.Text); // the action for this program does not run either
+        Assert.True(c.Current.IsSecret);
+        _desktop.ActiveWindow = new SourceWindow("konsole", null, null);
+        const string key = "export TOKEN=ghp_0a1B2c3D4e5F6g7H8i9J";
+        await Copy(c, Text(key));
+        Assert.Empty(c.History);
+        Assert.Equal([key], copied); // only kept out of the history
+        c.Set("SkipSecrets", false);
+        await Copy(c, Text(key));
+        Assert.Single(c.History);
+    }
+
+    [Fact]
+    public async Task A_shorter_history_applies_after_reloading()
+    {
+        using var c = await Start();
+        foreach (var s in new[] { "a", "b", "c" }) await Copy(c, Text(s));
+        c.Set("MaxHistoryEntries", 2);
+        c.ReloadAll();
+        Assert.Equal(["c", "b"], c.History.Select(h => h.Text));
+    }
+
+    [Fact]
     public async Task Screenshot_opens_the_editor_as_configured()
     {
         using var c = await Start("""{"OpenWindowMinimizedOnScreenshot": true}""");

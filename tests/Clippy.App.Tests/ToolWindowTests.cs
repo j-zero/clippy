@@ -1,3 +1,4 @@
+using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Clippy.App.Windows;
 using Clippy.Core.Automation;
@@ -58,6 +59,54 @@ public sealed class ToolWindowTests : IDisposable
         w.Delete();
         Assert.Equal(["alt"], w.Names);
         w.Close();
+    }
+
+    [AvaloniaFact]
+    public void Settings_apply_at_once_and_follow_other_changes()
+    {
+        var file = Path.Combine(_dir, "Clippy.settings");
+        File.WriteAllText(file, """{"AutoEditSnipAndSketch": true, "AutoEditScreenshots": true, "Eigenes": 5}""");
+        var desktop = new ControllerTests.Desktop { ActiveWindow = new("keepassxc", null, null) };
+        using var controller = new ClippyController(new ControllerTests.Clip(), desktop, new ControllerTests.Ui(), new Settings(file), Paths);
+        var themes = 0;
+        var w = new SettingsWindow(controller, desktop, false, () => themes++, () => { });
+        w.Show();
+        var before = File.ReadAllText(file);
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        Assert.Equal(before, File.ReadAllText(file)); // opening alone writes nothing
+        Settings Saved() { var s = new Settings(file); s.Load(); return s; }
+        var pages = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(w).OfType<TabControl>().Single();
+        for (var i = 0; i < pages.ItemCount; i++)
+        {
+            pages.SelectedIndex = i;
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            WindowTests.Shot(w, "settings-" + i);
+        }
+        Assert.Equal(before, File.ReadAllText(file));
+
+        Assert.True(w.Field<CheckBox>("NotifyScreenshot").IsChecked);
+        w.Field<CheckBox>("NotifyScreenshot").IsChecked = false;
+        w.Field<CheckBox>("AutoEditScreenshots").IsChecked = false;
+        w.Field<NumericUpDown>("MaxHistoryEntries").Value = 50;
+        w.Field<ComboBox>("Theme").SelectedIndex = 2;
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        Assert.Equal((false, false, 50, true, 1), (Saved().GetBool("NotifyScreenshot"), Saved().GetBool("AutoEditSnipAndSketch"),
+            Saved().GetInt("MaxHistoryEntries"), Saved().GetBool("ForceDarkMode"), themes));
+        Assert.Equal(5, Saved().GetInt("Eigenes"));
+
+        pages.SelectedIndex = 1;
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        var add = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(w).OfType<Button>().Single(b => b.Content is "Zuletzt benutztes Programm hinzufügen: keepassxc");
+        w.Field<TextBox>("ExcludedPrograms").Text = "konsole, konsole";
+        add.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        Assert.Equal(["konsole", "keepassxc"], Saved().GetStrings("ExcludedPrograms"));
+
+        controller.Set("NotifyScreenshot", true); // for example from the tray menu
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        Assert.True(w.Field<CheckBox>("NotifyScreenshot").IsChecked);
+        w.Field<TextBox>("UploadTarget").Text = " ich@server:/x ";
+        w.Close(); // without leaving the field first
+        Assert.Equal("ich@server:/x", Saved().GetString("UploadTarget"));
     }
 
     [AvaloniaFact]

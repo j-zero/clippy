@@ -30,7 +30,16 @@ public record ClipboardChange(ClipboardContent Content, bool IsOwn, SourceProces
 public sealed record SourceProcesses(string? Owner, string? Foreground)
 {
     public bool Any(IEnumerable<string> names) => names.Any(n => Is(Owner, n) || Is(Foreground, n));
-    public static bool Is(string? process, string name) => string.Equals(process, name, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Also accepts names with ".exe". Linux shortens process names to 15 characters.</summary>
+    public static bool Is(string? process, string name)
+    {
+        if (process == null) return false;
+        name = name.Trim();
+        if (name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) name = name[..^4];
+        return string.Equals(process, name, StringComparison.OrdinalIgnoreCase)
+            || process.Length == 15 && name.StartsWith(process, StringComparison.OrdinalIgnoreCase);
+    }
 }
 
 /// <summary>Classifies clipboard changes. Knows nothing about windows, notifications or settings files.</summary>

@@ -25,6 +25,7 @@ public interface IMenuWindows
     void OpenTemplates();
     void OpenThumbnails();
     void OpenGuide();
+    void OpenSettings();
     void OpenRules();
     void OpenDebug();
     bool CanCheckForUpdates { get; }
@@ -159,20 +160,22 @@ public sealed class MenuModel(ClippyController controller, IMenuWindows windows,
 
     private IReadOnlyList<MenuEntry> SettingsEntries() =>
     [
-        Toggle("Aktionen ausführen", "EnableActions", true),
-        Toggle("Verlauf führen", "EnableHistory", true),
-        new("Verlauf verschlüsselt speichern", () => controller.SetSaveHistoryAsync(!controller.SavesHistory), Checked: controller.SavesHistory, Enabled: controller.CanSaveHistory),
-        Toggle($"Zwischenablage nach {controller.Settings.GetInt("SecurityTimerValue", 15)} s leeren", "SecurityTimerEnabled"),
+        Window("Alle Einstellungen…", windows.OpenSettings),
         MenuEntry.Separator,
-        Toggle("Bei Screenshots benachrichtigen", "NotifyScreenshot", true),
+        Toggle("Aktionen ausführen", "EnableActions"),
+        Toggle("Verlauf führen", "EnableHistory"),
+        new("Verlauf verschlüsselt speichern", () => controller.SetSaveHistoryAsync(!controller.SavesHistory), Checked: controller.SavesHistory, Enabled: controller.CanSaveHistory),
+        Toggle($"Zwischenablage nach {controller.Settings.GetInt("SecurityTimerValue")} s leeren", "SecurityTimerEnabled"),
+        MenuEntry.Separator,
+        Toggle("Bei Screenshots benachrichtigen", "NotifyScreenshot"),
         Toggle("Screenshots automatisch speichern", "AutoSaveScreenshots"),
         Toggle("Screenshots sofort bearbeiten", "AutoEditScreenshots"),
         Toggle("Editor bei Screenshots minimiert öffnen", "OpenWindowMinimizedOnScreenshot"),
         MenuEntry.Separator,
-        Toggle("Aus dem Schnellmenü direkt einfügen", "InstantInsert", true),
-        Toggle("Mit Umschalt+Einfg statt Strg+V einfügen", "AlternativeInsertKeys", true),
+        Toggle("Aus dem Schnellmenü direkt einfügen", "InstantInsert"),
+        Toggle("Mit Umschalt+Einfg statt Strg+V einfügen", "AlternativeInsertKeys"),
         MenuEntry.Separator,
-        Toggle("Täglich nach Updates suchen", "CheckForUpdates", true),
+        Toggle("Täglich nach Updates suchen", "CheckForUpdates"),
         MenuEntry.Separator,
         Theme("Dunkles Design", "ForceDarkMode", "ForceLightMode"),
         Theme("Helles Design", "ForceLightMode", "ForceDarkMode"),
@@ -183,9 +186,9 @@ public sealed class MenuModel(ClippyController controller, IMenuWindows windows,
         Window("Konfiguration neu laden", controller.ReloadAll),
     ];
 
-    private MenuEntry Toggle(string header, string key, bool fallback = false)
+    private MenuEntry Toggle(string header, string key)
     {
-        var value = controller.Settings.GetBool(key, fallback);
+        var value = controller.Settings.GetBool(key);
         return new(header, () => { controller.Set(key, !value); return Task.CompletedTask; }, Checked: value);
     }
 

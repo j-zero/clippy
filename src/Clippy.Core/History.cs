@@ -6,6 +6,7 @@ namespace Clippy.Core;
 /// </summary>
 public sealed class History<T>(int capacity, IEqualityComparer<T>? comparer = null)
 {
+    private int _capacity = capacity;
     private readonly List<T> _pinned = [];
     private readonly List<T> _recent = [];
     private readonly IEqualityComparer<T> _comparer = comparer ?? EqualityComparer<T>.Default;
@@ -18,7 +19,21 @@ public sealed class History<T>(int capacity, IEqualityComparer<T>? comparer = nu
         if (Find(_pinned, item) >= 0) return;
         if (Find(_recent, item) is >= 0 and var existing) _recent.RemoveAt(existing);
         _recent.Insert(0, item);
-        if (_recent.Count > capacity) _recent.RemoveRange(capacity, _recent.Count - capacity);
+        Trim();
+    }
+
+    /// <summary>Changes how many entries are kept. Returns true if entries had to go.</summary>
+    public bool Resize(int newCapacity)
+    {
+        _capacity = newCapacity;
+        return Trim();
+    }
+
+    private bool Trim()
+    {
+        if (_recent.Count <= _capacity) return false;
+        _recent.RemoveRange(_capacity, _recent.Count - _capacity);
+        return true;
     }
 
     /// <summary>Pins the entry, or puts it back to the front of the recent ones.</summary>
@@ -46,7 +61,7 @@ public sealed class History<T>(int capacity, IEqualityComparer<T>? comparer = nu
             _pinned.Add(item);
         }
         foreach (var item in recent)
-            if (_recent.Count < capacity && Find(_pinned, item) < 0 && Find(_recent, item) < 0) _recent.Add(item);
+            if (_recent.Count < _capacity && Find(_pinned, item) < 0 && Find(_recent, item) < 0) _recent.Add(item);
     }
 
     /// <summary>Forgets everything that is not pinned.</summary>

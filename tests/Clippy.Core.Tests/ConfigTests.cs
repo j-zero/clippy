@@ -48,10 +48,11 @@ public class ConfigTests
         using var dir = new TempDir();
         var settings = new Settings(dir.Write("clippy.settings", "{\"Off\": false}"));
         settings.Load();
-        Assert.True(settings.GetBool("Missing", true));
-        Assert.False(settings.GetBool("Off", true));
+        Assert.False(settings.GetBool("Missing"));
+        Assert.True(settings.GetBool("EnableHistory")); // on by default
+        Assert.False(settings.GetBool("Off"));
         settings.Set("Size", 12);
-        Assert.Equal(12, settings.GetInt("Size", 99));
+        Assert.Equal(12, settings.GetInt("Size"));
         dir.Write("clippy.settings", "{\"Size\": 5}");
         settings.Load();
         Assert.Equal(5, settings.GetInt("Size"));

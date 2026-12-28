@@ -13,7 +13,7 @@ public sealed record ScreenshotResponse(bool Notify, bool Save, EditorOpening Ed
         var edit = s.GetBool("AutoEditScreenshots") || s.GetBool("AutoEditSnipAndSketch");
         return new ScreenshotResponse(
             // Saving reports itself and an opened editor is visible anyway.
-            Notify: !save && !edit && s.GetBool("NotifyScreenshot", true),
+            Notify: !save && !edit && s.GetBool("NotifyScreenshot"),
             Save: save,
             Editor: edit ? EditorOpening.Normal
                 : !save && s.GetBool("OpenWindowMinimizedOnScreenshot") ? EditorOpening.Minimized

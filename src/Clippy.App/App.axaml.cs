@@ -63,7 +63,7 @@ public class ClippyApp(PlatformServices? services) : Application, IClippyUi, IMe
         Services.Desktop.HotkeyPressed += key => Dispatcher.UIThread.Post(() => OnHotkey(key));
         var watcher = new ConfigWatcher(paths, () => { _controller.ReloadAll(); Dispatcher.UIThread.Post(ApplyTheme); });
         var updates = new UpdateSchedule(Path.Combine(paths.ConfigDir, ".last-update-check"),
-            () => _updater.IsConfigured && _controller.Settings.GetBool("CheckForUpdates", true), AnnounceUpdateAsync);
+            () => _updater.IsConfigured && _controller.Settings.GetBool("CheckForUpdates"), AnnounceUpdateAsync);
         updates.Start();
         lifetime.Exit += (_, _) => { updates.Dispose(); watcher.Dispose(); _controller.Dispose(); };
         Execute(_controller.LoadHistoryAsync);
@@ -107,7 +107,7 @@ public class ClippyApp(PlatformServices? services) : Application, IClippyUi, IMe
 
     private void UpdateTray()
     {
-        _tray!.Icon = Icons.WindowIcon(_controller.Settings.GetBool("ShowContentIcon", true) ? _controller.Current.Content : default);
+        _tray!.Icon = Icons.WindowIcon(_controller.Settings.GetBool("ShowContentIcon") ? _controller.Current.Content : default);
         var items = _tray.Menu!.Items;
         items.Clear();
         foreach (var entry in _menu.TrayMenu()) items.Add(Native(entry));
@@ -157,7 +157,7 @@ public class ClippyApp(PlatformServices? services) : Application, IClippyUi, IMe
         new QuickMenuWindow(title, load, entry => Execute(async () =>
         {
             await entry.Run!();
-            if (!entry.Pastes || !_controller.Settings.GetBool("InstantInsert", true)) return;
+            if (!entry.Pastes || !_controller.Settings.GetBool("InstantInsert")) return;
             await Task.Delay(200); // the previous window needs the focus back first
             await _controller.PasteAsync();
         })).Show();
@@ -182,7 +182,7 @@ public class ClippyApp(PlatformServices? services) : Application, IClippyUi, IMe
         window.WindowState = WindowState.Minimized;
         window.ShowActivated = false;
         window.Show();
-        var seconds = _controller.Settings.GetInt("MinimizedScreenshotTimer", 15);
+        var seconds = _controller.Settings.GetInt("MinimizedScreenshotTimer");
         if (seconds <= 0) return;
         DispatcherTimer.RunOnce(() => { if (window.WindowState == WindowState.Minimized) window.Close(); }, TimeSpan.FromSeconds(seconds));
     }
@@ -216,6 +216,7 @@ public class ClippyApp(PlatformServices? services) : Application, IClippyUi, IMe
         path => { ((IMenuWindows)this).OpenGuide(); ((GuideWindow)_single[typeof(GuideWindow)]).AddFile(path); },
         _controller.Uploader.Destination, path => Execute(() => _controller.UploadAsync(path))));
     void IMenuWindows.OpenGuide() => ShowSingle(() => new GuideWindow(Services.Clipboard, Services.Paths));
+    void IMenuWindows.OpenSettings() => ShowSingle(() => new SettingsWindow(_controller, Services.Desktop, _updater.IsConfigured, ApplyTheme, () => Shell.Open(Services.Paths.ConfigDir)));
     void IMenuWindows.OpenRules() => ShowSingle(() => new RulesWindow(Services.Paths, _controller.Current.IsSecret ? null : _controller.Current.Text));
     void IMenuWindows.OpenDebug() => ShowSingle(() => new DebugWindow(Services.Desktop));
     bool IMenuWindows.CanCheckForUpdates => _updater.IsConfigured;

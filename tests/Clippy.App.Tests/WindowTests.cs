@@ -17,6 +17,7 @@ public sealed class WindowTests : IDisposable
         public void OpenThumbnails() { }
         public void OpenGuide() { }
         public void OpenRules() { }
+        public void OpenSettings() { }
         public void OpenDebug() { }
         public bool CanCheckForUpdates => true;
         public void OpenUpdates() { }
@@ -123,7 +124,7 @@ public sealed class WindowTests : IDisposable
         var toggle = Find("Einstellungen").Children!.First(e => e.Header == "Aktionen ausführen");
         Assert.True(toggle.Checked);
         await toggle.Run!();
-        Assert.False(controller.Settings.GetBool("EnableActions", true));
+        Assert.False(controller.Settings.GetBool("EnableActions"));
     }
 
     [Fact]
